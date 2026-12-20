@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bias in AI Ethics &amp; the Ethics of Bias in AI — 3D Spatial Lecture</title>
+  <meta name="description" content="Interactive Three.js spatial lecture presentation for Trust in AI: Robustness, Bias and Ethics (Day 1, 9:45–11:00 AM)." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322d3ee'/%3E%3Cstop offset='.55' stop-color='%23fbbf24'/%3E%3Cstop offset='1' stop-color='%23fb7185'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%23050d1c'/%3E%3Cpolygon points='16,6 26,16 16,26 6,16' fill='url(%23g)'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Shantell+Sans:ital,wght@0,500;0,600;0,700;1,600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- Inline SVG filter & noise mask for rough wax-crayon handwritten headings & ink callouts -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <defs>
+      <filter id="wax-crayon-edge" x="-8%" y="-14%" width="116%" height="128%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.045 0.08" numOctaves="3" seed="11" result="edgeNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="edgeNoise" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="2" seed="29" result="grainNoise" />
+        <feColorMatrix in="grainNoise" type="matrix"
+          values="0 0 0 0 1
+                  0 0 0 0 1
+                  0 0 0 0 1
+                  0 0 0 -1.35 1.18" result="grainMask" />
+        <feComposite in="displaced" in2="grainMask" operator="in" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Full-viewport Three.js WebGL Stage -->
+  <canvas id="spatial-canvas" aria-label="3D spatial knowledge graph"></canvas>
+
+  <!-- Transparent foreground WebGL layer so the 3D owl flies over & perches directly on the glass text box -->
+  <canvas id="owl-canvas" aria-hidden="true" hidden></canvas>
+
+  <!-- Subtle optical vignette + fine scanline glass layer -->
+  <div class="optical-vignette" aria-hidden="true"></div>
+
+  <!-- Projected 3D node labels (razor-sharp HTML synced to WebGL coordinates) -->
+  <div id="node-labels-layer" aria-label="Spatial lecture headings"></div>
+
+  <!-- Top Futuristic HUD Header -->
+  <header id="hud-header" class="glass-bar">
+    <div class="brand-cluster">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="prism-dot"></span>
+      </div>
+      <div class="brand-copy">
+        <span class="brand-eyebrow">TRUST IN AI · DAY 1 · 9:45–11:00 AM</span>
+        <h1 class="brand-title">Bias in AI Ethics &amp; the Ethics of Bias in AI</h1>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="btn-overview" class="hud-chip" type="button" title="Return to 3D graph overview (O or Esc)">
+        <span class="chip-key">O</span> Overview
+      </button>
+      <button id="btn-library" class="hud-chip" type="button" title="Open full bibliography &amp; source deck (L)">
+        <span class="chip-key">L</span> Sources <span id="library-count" class="count-badge">14</span>
+      </button>
+      <button id="btn-notes" class="hud-chip" type="button" title="Toggle speaker notes (N)">
+        <span class="chip-key">N</span> Notes
+      </button>
+      <button id="btn-bloom" class="hud-chip active" type="button" title="Toggle subtle optical bloom (B)">
+        Bloom
+      </button>
+      <button id="btn-hide-hud" class="hud-chip icon-only" type="button" title="Hide HUD for pure 3D view (H)" aria-label="Toggle HUD">
+        <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z"/>
+          <circle cx="10" cy="10" r="2.2"/>
+        </svg>
+      </button>
+      <button id="btn-fullscreen" class="hud-chip icon-only" type="button" title="Fullscreen presentation (F)" aria-label="Fullscreen">
+        <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Subtle Floating Landing Cue (shown only in Overview mode) -->
+  <div id="overview-hint" class="overview-hint">
+    <span class="hint-pulse"></span>
+    <span>Click any sphere or press <kbd>1</kbd>–<kbd>8</kbd> to fly in · Drag to orbit · <kbd>→</kbd> to advance</span>
+  </div>
+
+  <!-- Expanded Holographic Node Overlay (Minority Report Glass Panel) -->
+  <section id="node-panel" class="holo-panel" aria-live="polite" hidden>
+    <div class="holo-corner tl" aria-hidden="true"></div>
+    <div class="holo-corner tr" aria-hidden="true"></div>
+    <div class="holo-corner bl" aria-hidden="true"></div>
+    <div class="holo-corner br" aria-hidden="true"></div>
+
+    <div class="panel-top">
+      <div class="panel-meta-row">
+        <span id="panel-index" class="mono-tag">01 / 08</span>
+        <span id="panel-time" class="mono-tag subtle">0–7 MIN</span>
+        <span id="panel-strand" class="strand-tag">Framing</span>
+      </div>
+      <div class="panel-controls">
+        <button id="btn-expand-panel" class="mini-btn" type="button" title="Expand / Compact panel">Expand</button>
+        <button id="btn-close-panel" class="mini-btn close" type="button" title="Fly back to overview (Esc)">✕</button>
+      </div>
+    </div>
+
+    <div class="panel-header">
+      <h2 id="panel-title" class="ca-text" data-text=""></h2>
+      <p id="panel-subtitle" class="panel-subtitle"></p>
+    </div>
+
+    <div class="panel-tabs" role="tablist" aria-label="Node content views">
+      <button class="tab-btn active" role="tab" data-tab="brief" type="button">Concept</button>
+      <button id="tab-pdf-btn" class="tab-btn" role="tab" data-tab="pdf" type="button" hidden>
+        Owl PDF <span class="tab-count">6p</span>
+      </button>
+      <button class="tab-btn" role="tab" data-tab="media" type="button">Media &amp; Reel</button>
+      <button class="tab-btn" role="tab" data-tab="papers" type="button">
+        Paper Deck <span id="panel-paper-count" class="tab-count">3</span>
+      </button>
+      <button id="tab-lab-btn" class="tab-btn" role="tab" data-tab="lab" type="button" hidden>Interactive</button>
+    </div>
+
+    <div class="panel-body">
+      <!-- Tab 1: Concept & Key Points -->
+      <div id="tab-brief" class="tab-pane active" role="tabpanel">
+        <div id="panel-quote" class="thesis-callout"></div>
+        <div id="panel-points" class="point-grid"></div>
+      </div>
+
+      <!-- Tab: Modular Live 3D Paper / Excerpt Controller & Lifted Wax-Crayon Passages -->
+      <div id="tab-pdf" class="tab-pane" role="tabpanel">
+        <div class="pdf-toolbar">
+          <div class="pdf-meta">
+            <span id="pdf-deck-badge" class="mono-tag">3D PAPER · arXiv:2507.14805</span>
+            <span id="pdf-page-counter" class="mono-tag subtle">Page 1 / 6</span>
+          </div>
+          <div class="deck-nav">
+            <button id="btn-pdf-prev" class="mini-btn" type="button">← Flip</button>
+            <button id="btn-pdf-next" class="mini-btn" type="button">Flip →</button>
+            <button id="btn-pdf-replay-ink" class="mini-btn" type="button" title="Replay wax-crayon highlights &amp; annotations">Ink</button>
+            <button id="btn-owl-replay" class="mini-btn" type="button" title="Replay owl flight &amp; reading">Owl</button>
+            <button id="btn-pdf-zoom" class="mini-btn" type="button" title="Inspect page fullscreen">Zoom</button>
+            <a id="btn-pdf-external" class="mini-btn link-btn" href="https://arxiv.org/pdf/2507.14805" target="_blank" rel="noopener noreferrer">PDF ↗</a>
+          </div>
+        </div>
+        <p id="pdf-caption" class="pdf-stage-note"></p>
+        <div id="lifted-quotes" class="lifted-quotes" aria-label="Highlighted passages lifted from the source"></div>
+        <div class="pdf-hidden-preview" hidden>
+          <div id="pdf-book" class="pdf-book"><img id="pdf-page-img" src="" alt="" /></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Movie / Holographic Visual Reel -->
+      <div id="tab-media" class="tab-pane" role="tabpanel">
+        <div class="media-stage">
+          <div class="media-frame">
+            <img id="media-poster" src="" alt="" />
+            <video id="media-video" controls playsinline hidden></video>
+            <div id="media-holo-overlay" class="media-holo-overlay">
+              <div class="reel-badge"><span class="rec-dot"></span> REEL SLOT · <span id="reel-duration">01:45</span></div>
+              <div class="reel-caption-wrap">
+                <div id="reel-title" class="reel-title"></div>
+                <div id="reel-desc" class="reel-desc"></div>
+              </div>
+              <div class="reel-wave" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+          </div>
+          <div class="media-toolbar">
+            <button id="btn-reel-play" class="hud-chip small" type="button">Play Preview</button>
+            <div class="reel-track"><div id="reel-progress" class="reel-progress"></div></div>
+            <label class="hud-chip small upload-label" title="Load a local MP4 or WebM video clip into this node">
+              Load Video
+              <input id="input-local-video" type="file" accept="video/*" hidden />
+            </label>
+          </div>
+        </div>
+        <p id="media-note" class="media-note"></p>
+      </div>
+
+      <!-- Tab 3: 3D Flip-Through Academic Paper & Book Stack -->
+      <div id="tab-papers" class="tab-pane" role="tabpanel">
+        <div class="deck-header">
+          <span class="mono-tag subtle">FLIP THROUGH SOURCES</span>
+          <div class="deck-nav">
+            <button id="btn-paper-prev" class="mini-btn" type="button" aria-label="Previous source">← Prev</button>
+            <span id="paper-counter" class="mono-tag">1 / 3</span>
+            <button id="btn-paper-next" class="mini-btn" type="button" aria-label="Next source">Next →</button>
+          </div>
+        </div>
+        <div id="paper-stack" class="paper-stack" aria-label="Interactive academic paper deck"></div>
+      </div>
+
+      <!-- Tab 4: Interactive Concept Explorer -->
+      <div id="tab-lab" class="tab-pane" role="tabpanel">
+        <div id="lab-container" class="lab-container"></div>
+      </div>
+    </div>
+
+    <!-- Speaker Notes Strip (collapsible with N) -->
+    <aside id="speaker-notes" class="speaker-notes" hidden>
+      <div class="notes-label">PRESENTER CUE</div>
+      <p id="speaker-notes-text"></p>
+    </aside>
+
+    <!-- Bottom Node Sequence Controls -->
+    <div class="panel-footer">
+      <button id="btn-prev-node" class="nav-arrow-btn" type="button">← Previous</button>
+      <span id="panel-next-hint" class="mono-tag subtle">Next: Tuned Bias</span>
+      <button id="btn-next-node" class="nav-arrow-btn primary" type="button">Fly Next →</button>
+    </div>
+  </section>
+
+  <!-- Fullscreen PDF Page Zoom Lightbox -->
+  <div id="pdf-lightbox" class="pdf-lightbox" hidden role="dialog" aria-modal="true" aria-label="Zoomed PDF page">
+    <div class="pdf-lightbox-bar">
+      <span id="pdf-lb-caption" class="mono-tag">Page 1 / 6 — Subliminal Learning (arXiv:2507.14805)</span>
+      <div class="deck-nav">
+        <button id="btn-lb-prev" class="hud-chip small" type="button">← Prev Page</button>
+        <button id="btn-lb-next" class="hud-chip small" type="button">Next Page →</button>
+        <button id="btn-lb-close" class="hud-chip small" type="button">Close ✕</button>
+      </div>
+    </div>
+    <div class="pdf-lightbox-body">
+      <img id="pdf-lb-img" src="" alt="Zoomed PDF page" />
+    </div>
+  </div>
+
+  <!-- Global Sources / Reading Library Drawer -->
+  <aside id="library-drawer" class="library-drawer" hidden aria-label="Complete Academic Bibliography">
+    <div class="library-head">
+      <div>
+        <span class="mono-tag subtle">ANNOTATED BIBLIOGRAPHY · CHICAGO STYLE</span>
+        <h3>Papers, Books &amp; Essays</h3>
+      </div>
+      <button id="btn-close-library" class="mini-btn close" type="button">✕</button>
+    </div>
+    <div class="library-filters" id="library-filters">
+      <button class="filter-chip active" data-filter="all" type="button">All</button>
+      <button class="filter-chip" data-filter="expertise" type="button">Half I · Expertise</button>
+      <button class="filter-chip" data-filter="entrenched" type="button">Owls / Debiasing</button>
+      <button class="filter-chip" data-filter="antimale" type="button">Demographic Bias</button>
+      <button class="filter-chip" data-filter="reason" type="button">Pure Reason</button>
+      <button class="filter-chip" data-filter="book" type="button">Books</button>
+    </div>
+    <div id="library-list" class="library-list"></div>
+  </aside>
+
+  <!-- Bottom Floating Graph Timeline / Spatial Dock -->
+  <nav id="spatial-dock" class="spatial-dock" aria-label="Lecture node navigation">
+    <div id="dock-nodes" class="dock-nodes"></div>
+    <div class="dock-progress"><div id="dock-progress-fill" class="dock-progress-fill"></div></div>
+  </nav>
+
+  <!-- Subtle HUD restore pill when hidden -->
+  <button id="btn-restore-hud" class="restore-hud-btn" type="button" hidden>Show HUD <kbd>H</kbd></button>
+
+  <!-- WebGL Fallback Notice -->
+  <div id="webgl-fallback" class="webgl-fallback" hidden>
+    <h2>Interactive 3D View Unavailable</h2>
+    <p>This browser context disabled WebGL. Use the bottom navigation dock to browse all lecture modules, media reels, and the flip-through paper deck.</p>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
