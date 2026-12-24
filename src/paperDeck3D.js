@@ -131,10 +131,10 @@ function drawCrayonHighlight(ctx, x0, y0, rw, rh, color, seed = 101) {
 /**
  * Draws rough wax-crayon text with subtle vertical jitter & grainy micro-specks.
  */
-function drawCrayonText(ctx, text, x, y, color, fontSize = 27, seed = 77) {
+function drawCrayonText(ctx, text, x, y, color, fontSize = 27, seed = 77, fontFamily = 'Shantell Sans') {
   const rand = seededRand(seed);
   ctx.save();
-  ctx.font = `700 ${fontSize}px "Shantell Sans", "Caveat", cursive`;
+  ctx.font = `700 ${fontSize}px "${fontFamily}", "Shantell Sans", "Caveat", cursive`;
   ctx.fillStyle = color;
   ctx.translate(x, y);
   ctx.rotate(-0.04);
@@ -158,7 +158,7 @@ function drawCrayonText(ctx, text, x, y, color, fontSize = 27, seed = 77) {
 /**
  * Hand-sketched fountain-pen / crayon owl doodle (reusable via doodle.type === 'owl').
  */
-function drawInkOwl(ctx, w, h, spec, p) {
+function drawInkOwl(ctx, w, h, spec, p, inkFont = 'Comic Neue') {
   if (p <= 0) return;
   const cx = spec.cx * w;
   const cy = spec.cy * h;
@@ -186,118 +186,185 @@ function drawInkOwl(ctx, w, h, spec, p) {
     if (t) nibTip = t;
   };
 
-  // Plump oval body
+  // Detailed scalloped feather contour body & neck
   pickTip(
     strokePart((sp) => {
       const a0 = -Math.PI * 0.5;
       const a1 = a0 + sp * Math.PI * 2;
-      ctx.ellipse(cx, cy + r * 0.16, r * 0.56, r * 0.68, 0, a0, a1);
-      return [cx + Math.cos(a1) * r * 0.56, cy + r * 0.16 + Math.sin(a1) * r * 0.68];
-    }, 0.0, 0.28, spec.color, 1.15)
+      ctx.ellipse(cx, cy + r * 0.18, r * 0.54, r * 0.66, 0, a0, a1);
+      return [cx + Math.cos(a1) * r * 0.54, cy + r * 0.18 + Math.sin(a1) * r * 0.66];
+    }, 0.0, 0.24, spec.color, 1.15)
   );
 
-  // Ear tufts
-  pickTip(
-    strokePart((sp) => {
-      const ex = cx - r * 0.42;
-      const ey = cy - r * 0.34;
-      ctx.moveTo(ex, ey);
-      const tx = ex - r * 0.12 * sp;
-      const ty = ey - r * 0.30 * sp;
-      ctx.lineTo(tx, ty);
-      if (sp > 0.5) {
-        const k = (sp - 0.5) * 2;
-        ctx.lineTo(ex - r * 0.12 + r * 0.26 * k, ey - r * 0.30 + r * 0.22 * k);
-      }
-      return [tx, ty];
-    }, 0.24, 0.36)
-  );
+  // Layered feathered ear tufts (plumicorns)
+  [-1, 1].forEach((side, i) => {
+    pickTip(
+      strokePart((sp) => {
+        const bx = cx + side * r * 0.34;
+        const by = cy - r * 0.36;
+        ctx.moveTo(bx, by);
+        ctx.quadraticCurveTo(
+          bx + side * r * 0.14 * sp,
+          by - r * 0.32 * sp,
+          bx + side * r * 0.22 * sp,
+          by - r * 0.34 * sp
+        );
+        if (sp > 0.5) {
+          const k = (sp - 0.5) * 2;
+          ctx.moveTo(bx + side * r * 0.16, by - r * 0.26);
+          ctx.lineTo(bx + side * r * (0.16 - 0.22 * k), by - r * (0.26 - 0.18 * k));
+        }
+        return [bx + side * r * 0.20, by - r * 0.30];
+      }, 0.18 + i * 0.05, 0.32 + i * 0.05, spec.color, 1.05)
+    );
+  });
 
-  pickTip(
-    strokePart((sp) => {
-      const ex = cx + r * 0.42;
-      const ey = cy - r * 0.34;
-      ctx.moveTo(ex, ey);
-      const tx = ex + r * 0.12 * sp;
-      const ty = ey - r * 0.30 * sp;
-      ctx.lineTo(tx, ty);
-      if (sp > 0.5) {
-        const k = (sp - 0.5) * 2;
-        ctx.lineTo(ex + r * 0.12 - r * 0.26 * k, ey - r * 0.30 + r * 0.22 * k);
-      }
-      return [tx, ty];
-    }, 0.30, 0.42)
-  );
-
-  // Two big round expressive eyes
-  [-0.22, 0.22].forEach((ox, i) => {
+  // Facial disc scalloped rings around both eyes
+  [-0.21, 0.21].forEach((ox, i) => {
     pickTip(
       strokePart((sp) => {
         const ex = cx + r * ox;
         const ey = cy - r * 0.10;
-        const er = r * 0.20;
-        ctx.arc(ex, ey, er, 0, sp * Math.PI * 2);
-        return [ex + Math.cos(sp * Math.PI * 2) * er, ey + Math.sin(sp * Math.PI * 2) * er];
-      }, 0.38 + i * 0.08, 0.52 + i * 0.08, spec.color, 1.05)
+        const dr = r * 0.24;
+        ctx.arc(ex, ey, dr, Math.PI * 0.15, Math.PI * 0.15 + sp * Math.PI * 1.7);
+        return [ex, ey - dr];
+      }, 0.28 + i * 0.04, 0.42 + i * 0.04, spec.accent, 0.85)
     );
   });
 
-  if (p > 0.54) {
+  // Expressive eyes + gentle thoughtful V brows + subtle squint line
+  [-0.21, 0.21].forEach((ox, i) => {
+    pickTip(
+      strokePart((sp) => {
+        const ex = cx + r * ox;
+        const ey = cy - r * 0.10;
+        const er = r * 0.16;
+        ctx.arc(ex, ey, er, 0, sp * Math.PI * 2);
+        return [ex + er, ey];
+      }, 0.38 + i * 0.06, 0.50 + i * 0.06, spec.color, 1.05)
+    );
+  });
+
+  if (p > 0.50) {
     ctx.save();
     ctx.fillStyle = spec.color;
-    [-0.22, 0.22].forEach((ox) => {
+    [-0.21, 0.21].forEach((ox, i) => {
+      const side = i === 0 ? -1 : 1;
+      const ex = cx + r * ox;
+      const ey = cy - r * 0.10;
       ctx.beginPath();
-      ctx.arc(cx + r * ox, cy - r * 0.10, r * 0.075, 0, Math.PI * 2);
+      ctx.arc(ex, ey, r * 0.068, 0, Math.PI * 2);
       ctx.fill();
+      // Catchlight dot
+      ctx.fillStyle = '#fffdf8';
+      ctx.beginPath();
+      ctx.arc(ex - r * 0.025, ey - r * 0.025, r * 0.022, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = spec.color;
+      // Gentle slight inward V brow (thoughtful, not angry)
+      ctx.strokeStyle = spec.color;
+      ctx.lineWidth = Math.max(2.0, r * 0.048);
+      ctx.beginPath();
+      ctx.moveTo(ex - side * r * 0.14, ey - r * 0.20);
+      ctx.lineTo(ex + side * r * 0.16, ey - r * 0.24);
+      ctx.stroke();
     });
     ctx.restore();
   }
 
-  // Little beak
+  // Curved beak
   pickTip(
     strokePart((sp) => {
-      ctx.moveTo(cx - r * 0.09, cy + r * 0.04);
-      ctx.lineTo(cx, cy + r * (0.04 + 0.18 * sp));
-      if (sp > 0.5) ctx.lineTo(cx + r * 0.09 * ((sp - 0.5) * 2), cy + r * 0.04);
-      return [cx, cy + r * 0.22];
-    }, 0.56, 0.68, spec.accent, 1.2)
+      ctx.moveTo(cx - r * 0.075, cy + r * 0.02);
+      ctx.quadraticCurveTo(cx, cy + r * (0.04 + 0.18 * sp), cx + r * 0.075 * sp, cy + r * 0.02);
+      ctx.moveTo(cx, cy + r * 0.19 * sp);
+      ctx.lineTo(cx, cy + r * 0.06);
+      return [cx, cy + r * 0.18];
+    }, 0.52, 0.64, spec.accent, 1.15)
   );
 
-  // Folded side wings & chest feather arcs
+  // Scalloped chest feather rows (3 tiers of U-shaped feather arcs!)
+  if (p > 0.56) {
+    const fp = segmentProgress(p, 0.56, 0.78);
+    ctx.save();
+    ctx.strokeStyle = spec.color;
+    ctx.lineWidth = Math.max(1.8, r * 0.036);
+    ctx.globalAlpha = Math.min(0.85, fp * 1.1);
+    const tiers = [
+      { y: 0.24, cols: 3, w: 0.20 },
+      { y: 0.40, cols: 4, w: 0.18 },
+      { y: 0.56, cols: 3, w: 0.19 },
+    ];
+    tiers.forEach((tr) => {
+      for (let i = 0; i < tr.cols; i++) {
+        const fx = cx + (i - (tr.cols - 1) * 0.5) * r * tr.w * 1.05;
+        const fy = cy + r * tr.y;
+        ctx.beginPath();
+        ctx.arc(fx, fy, r * tr.w * 0.48, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+
+  // Folded side wings with distinct primary feather scallops
   [-1, 1].forEach((side, i) => {
     pickTip(
       strokePart((sp) => {
         const wx = cx + side * r * 0.36;
-        const wy = cy + r * 0.12;
+        const wy = cy + r * 0.10;
         ctx.moveTo(wx, wy);
         ctx.quadraticCurveTo(
-          cx + side * r * 0.62,
-          cy + r * 0.34,
-          cx + side * r * (0.62 - 0.28 * sp),
-          cy + r * (0.12 + 0.56 * sp)
+          cx + side * r * 0.68,
+          cy + r * 0.36,
+          cx + side * r * (0.64 - 0.28 * sp),
+          cy + r * (0.14 + 0.58 * sp)
         );
-        return [cx + side * r * 0.34, cy + r * 0.68];
-      }, 0.64 + i * 0.06, 0.78 + i * 0.06)
+        if (sp > 0.45) {
+          for (let f = 0; f < 3; f++) {
+            const fy = cy + r * (0.28 + f * 0.13);
+            ctx.moveTo(cx + side * r * 0.54, fy);
+            ctx.lineTo(cx + side * r * 0.42, fy + r * 0.11);
+          }
+        }
+        return [cx + side * r * 0.38, cy + r * 0.68];
+      }, 0.64 + i * 0.05, 0.80 + i * 0.05, spec.color, 1.05)
     );
   });
 
-  // Little perch line
+  // Curled talons gripping a branch twig
+  if (p > 0.76) {
+    ctx.save();
+    ctx.strokeStyle = spec.accent;
+    ctx.lineWidth = Math.max(2.2, r * 0.05);
+    [-0.18, 0.18].forEach((ox) => {
+      for (let t = -1; t <= 1; t++) {
+        ctx.beginPath();
+        ctx.moveTo(cx + r * (ox + t * 0.05), cy + r * 0.78);
+        ctx.quadraticCurveTo(cx + r * (ox + t * 0.06), cy + r * 0.89, cx + r * (ox + t * 0.05), cy + r * 0.94);
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+
+  // Rustic branch perch line
   drawCrayonLine(
     ctx,
-    cx - r * 0.78,
+    cx - r * 0.84,
     cy + r * 0.90,
-    cx + r * 0.78,
-    cy + r * 0.87,
+    cx + r * 0.84,
+    cy + r * 0.86,
     spec.accent,
-    3.2,
+    3.4,
     99,
-    segmentProgress(p, 0.78, 0.92)
+    segmentProgress(p, 0.76, 0.92)
   );
 
   if (spec.label && p > 0.82) {
     ctx.save();
     ctx.globalAlpha = segmentProgress(p, 0.82, 1.0);
-    drawCrayonText(ctx, spec.label, cx - r * 0.72, cy + r * 1.32, spec.accent, Math.max(20, Math.round(r * 0.45)), 203);
+    drawCrayonText(ctx, spec.label, cx - r * 0.74, cy + r * 1.32, spec.accent, Math.max(20, Math.round(r * 0.45)), 203, inkFont);
     ctx.restore();
   }
 
@@ -325,9 +392,10 @@ function drawInkOwl(ctx, w, h, spec, p) {
  *   - Live animated wax-crayon highlights, underlines, Shantell Sans margin notes & doodles
  */
 export class ModularPaperDeck3D {
-  constructor(parentScene, anchorMap) {
+  constructor(parentScene, anchorMap, getSettings = null) {
     this.scene = parentScene;
     this.anchorMap = anchorMap; // Map<nodeId, nodeEntry>
+    this.getSettings = getSettings || (() => ({}));
     this.activeDeck = null;
     this.activeAnchor = null;
     this.currentPageIdx = 0; // 0-indexed within activeDeck.pages
@@ -360,6 +428,24 @@ export class ModularPaperDeck3D {
 
     this.alphaMap = createPaperAlphaMap();
 
+    // Subtle organic cotton-rag laid paper grain bump texture
+    const fiberC = document.createElement('canvas');
+    fiberC.width = 256;
+    fiberC.height = 256;
+    const fCtx = fiberC.getContext('2d');
+    const fRand = seededRand(515);
+    fCtx.fillStyle = '#808080';
+    fCtx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2400; i++) {
+      const v = 104 + Math.floor(fRand() * 48);
+      fCtx.fillStyle = `rgb(${v},${v},${v})`;
+      fCtx.fillRect(fRand() * 256, fRand() * 256, 1 + fRand() * 3, 1);
+    }
+    this.paperBump = new THREE.CanvasTexture(fiberC);
+    this.paperBump.wrapS = THREE.RepeatWrapping;
+    this.paperBump.wrapT = THREE.RepeatWrapping;
+    this.paperBump.repeat.set(3, 4);
+
     this.group = new THREE.Group();
     this.group.visible = false;
 
@@ -379,14 +465,17 @@ export class ModularPaperDeck3D {
     this.applySheetDeform(0, 1);
 
     this.material = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#cfcbbd'),
+      color: new THREE.Color('#c2beb0'),
       map: this.texture,
       alphaMap: this.alphaMap,
+      bumpMap: this.paperBump,
+      bumpScale: 0.012,
       transparent: true,
       opacity: 0.995,
       alphaTest: 0.04,
-      roughness: 0.90,
+      roughness: 0.96,
       metalness: 0.0,
+      envMapIntensity: 0.08,
       emissive: new THREE.Color('#000000'),
       emissiveIntensity: 0.0,
       side: THREE.DoubleSide,
@@ -396,8 +485,9 @@ export class ModularPaperDeck3D {
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = false;
-    this.mesh.renderOrder = 3;
+    this.mesh.renderOrder = 12;
     this.mesh.userData = { isPaper3D: true };
+    this.lastInkFont = (this.getSettings && this.getSettings().inkFont) || 'Comic Neue';
 
     this.mesh.customDepthMaterial = new THREE.MeshDepthMaterial({
       depthPacking: THREE.RGBADepthPacking,
@@ -466,20 +556,21 @@ export class ModularPaperDeck3D {
       let z = -0.088 * (nx * nx) + 0.036 * Math.sin(ny * 1.4) + 0.025 * nx * Math.max(0, -ny);
 
       if (turnWave > 0.001) {
+        const curlMult = this.getSettings().pageCurlDepth ?? 1.0;
         // Normalized coordinate from peeling edge (u=1 at moving edge, u=0 at hinge spine)
         const u = dir >= 0 ? (nx + 1) * 0.5 : (1 - nx) * 0.5;
         // Diagonal slight peel angle so top/bottom corners trail gracefully like a real page turn
         const diag = Math.max(0, Math.min(1, u + (ny * -0.14) * turnWave));
         // Cylindrical curl bend + flex wave
-        const curlAngle = diag * turnWave * 1.55;
-        const bend = Math.sin(curlAngle) * 0.62;
-        const tuck = (1 - Math.cos(curlAngle)) * 0.42;
+        const curlAngle = diag * turnWave * 1.55 * curlMult;
+        const bend = Math.sin(curlAngle) * 0.62 * curlMult;
+        const tuck = (1 - Math.cos(curlAngle)) * 0.42 * curlMult;
         const edgeShift = dir >= 0 ? -tuck : tuck;
 
         x += edgeShift * W * 0.55;
         // Subtle vertical fan lift as the corner peels
-        y += Math.sin(diag * Math.PI) * turnWave * 0.08 * (ny > 0 ? 1 : 0.4);
-        z += bend + Math.sin(u * Math.PI * 1.35) * foldSweep * 0.24;
+        y += Math.sin(diag * Math.PI) * turnWave * 0.08 * curlMult * (ny > 0 ? 1 : 0.4);
+        z += bend + Math.sin(u * Math.PI * 1.35) * foldSweep * 0.24 * curlMult;
       }
 
       pos.setXYZ(i, x, y, z);
@@ -527,6 +618,172 @@ export class ModularPaperDeck3D {
     this.flipSwapped = true;
     this.inkProgress = 0;
     this.inkPlaying = !!this.getPageAnnotation(this.displayPageIdx);
+    this.redrawCanvas();
+  }
+
+  generateCoverDataUrl(paper, accentHex = '#22d3ee') {
+    const c = document.createElement('canvas');
+    c.width = 760;
+    c.height = 980;
+    const ctx = c.getContext('2d');
+    const isBook = paper.kind === 'book';
+    const isEssay = paper.kind === 'essay';
+
+    // Textured paper/cloth background
+    if (isBook) {
+      const bg = ctx.createLinearGradient(0, 0, 760, 980);
+      bg.addColorStop(0, '#102138');
+      bg.addColorStop(0.55, '#0b182a');
+      bg.addColorStop(1, '#07101e');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 760, 980);
+      // Spine shadow
+      const sp = ctx.createLinearGradient(0, 0, 78, 0);
+      sp.addColorStop(0, 'rgba(0,0,0,0.55)');
+      sp.addColorStop(0.45, 'rgba(255,255,255,0.06)');
+      sp.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sp;
+      ctx.fillRect(0, 0, 78, 980);
+      // Embossed gold/accent double frame
+      ctx.strokeStyle = accentHex;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(58, 56, 650, 868);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(72, 70, 622, 840);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = '#f5f1e6';
+      ctx.fillRect(0, 0, 760, 980);
+      // Crisp top rule bar
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, 760, 14);
+      ctx.strokeStyle = 'rgba(15, 29, 46, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(42, 46, 676, 888);
+    }
+
+    const ink = isBook ? '#f0f7ff' : '#102033';
+    const subInk = isBook ? 'rgba(206, 228, 248, 0.78)' : '#3c5268';
+    const yr = paper.year < 0 ? `c. ${Math.abs(paper.year)} BCE` : String(paper.year);
+
+    // Top badge
+    ctx.font = '600 22px "JetBrains Mono", monospace';
+    ctx.fillStyle = isBook ? accentHex : '#0f3f63';
+    ctx.fillText(
+      `${isBook ? 'BOOK COVER' : isEssay ? 'ESSAY · SUBSTACK' : 'ACADEMIC PAPER'}  ·  ${yr}`,
+      94,
+      128
+    );
+
+    // Wrapped title
+    ctx.font = '700 44px Georgia, serif';
+    ctx.fillStyle = ink;
+    const words = String(paper.title || '').split(' ');
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? `${cur} ${w}` : w;
+      if (ctx.measureText(test).width > 560 && cur) {
+        lines.push(cur);
+        cur = w;
+      } else {
+        cur = test;
+      }
+    }
+    if (cur) lines.push(cur);
+    let ty = 224;
+    lines.slice(0, 6).forEach((ln) => {
+      ctx.fillText(ln, 94, ty);
+      ty += 56;
+    });
+
+    // Divider rule
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(94, ty + 14, 160, 5);
+
+    // Authors & venue
+    ctx.font = '600 24px "Space Grotesk", sans-serif';
+    ctx.fillStyle = ink;
+    const authLines = String(paper.authors || '').match(/.{1,42}(\s|$)/g) || [paper.authors || ''];
+    let ay = ty + 70;
+    authLines.slice(0, 3).forEach((ln) => {
+      ctx.fillText(ln.trim(), 94, ay);
+      ay += 32;
+    });
+
+    ctx.font = '500 20px "JetBrains Mono", monospace';
+    ctx.fillStyle = subInk;
+    ctx.fillText(String(paper.venue || '').slice(0, 44), 94, ay + 16);
+
+    // Abstract / key claim box
+    const bx = 94;
+    const by = Math.max(ay + 72, 540);
+    ctx.fillStyle = isBook ? 'rgba(255,255,255,0.06)' : 'rgba(15, 29, 46, 0.05)';
+    ctx.fillRect(bx, by, 572, 260);
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(bx, by, 6, 260);
+
+    ctx.font = '600 18px "JetBrains Mono", monospace';
+    ctx.fillStyle = isBook ? accentHex : '#0f3f63';
+    ctx.fillText('KEY THESIS / FINDING', bx + 28, by + 40);
+
+    ctx.font = '400 23px Georgia, serif';
+    ctx.fillStyle = ink;
+    const cleanClaim = String(paper.claim || '').replace(/\*/g, '');
+    const cWords = cleanClaim.split(' ');
+    let cLine = '';
+    let cy = by + 84;
+    for (const w of cWords) {
+      const test = cLine ? `${cLine} ${w}` : w;
+      if (ctx.measureText(test).width > 516 && cLine) {
+        ctx.fillText(cLine, bx + 28, cy);
+        cLine = w;
+        cy += 34;
+        if (cy > by + 236) break;
+      } else {
+        cLine = test;
+      }
+    }
+    if (cLine && cy <= by + 236) ctx.fillText(cLine, bx + 28, cy);
+
+    // Bottom lecture cue
+    ctx.font = '500 18px "Space Grotesk", sans-serif';
+    ctx.fillStyle = subInk;
+    ctx.fillText('Click Paper Deck / Snippets tab for full citations & highlights →', 94, 888);
+
+    return c.toDataURL('image/png');
+  }
+
+  showVirtualCover(nodeId, paper) {
+    const anchor = this.anchorMap.get(nodeId);
+    if (!anchor || !paper) return;
+    const src = this.generateCoverDataUrl(paper, anchor.data.color || '#22d3ee');
+    const virtualDeck = {
+      id: `cover-${paper.id}`,
+      badge: paper.title,
+      pages: [{ page: 1, src, caption: paper.venue }],
+      annotations: {},
+    };
+    const img = new Image();
+    img.onload = () => {
+      this.imageCache.set(src, img);
+      if (this.activeDeck === virtualDeck) this.redrawCanvas();
+    };
+    img.src = src;
+    this.activeDeck = virtualDeck;
+    this.activeAnchor = anchor;
+    this.topBarMat.color.set(anchor.data.color || '#7dd3fc');
+    this.visible = true;
+    this.group.visible = true;
+    this.enterProgress = Math.max(this.enterProgress, 0.92);
+    this.currentPageIdx = 0;
+    this.displayPageIdx = 0;
+    this.flipProgress = 1;
+    this.flipDir = 1;
+    this.flipSwapped = true;
+    this.inkPlaying = false;
+    this.applySheetDeform(0, 1);
     this.redrawCanvas();
   }
 
@@ -660,15 +917,17 @@ export class ModularPaperDeck3D {
         }
 
         const lines = n.text.split('\n');
+        const inkFont = (this.getSettings && this.getSettings().inkFont) || 'Shantell Sans';
         lines.forEach((ln, li) => {
-          drawCrayonText(ctx, ln, n.x * w, n.y * h + li * 25, n.color, n.fontSize || 23, 300 + ni * 17 + li * 5);
+          drawCrayonText(ctx, ln, n.x * w, n.y * h + li * 25, n.color, n.fontSize || 23, 300 + ni * 17 + li * 5, inkFont);
         });
         ctx.restore();
       });
 
       if (ann.drawOwl) {
         const op = segmentProgress(p, ann.drawOwl.start, ann.drawOwl.end);
-        drawInkOwl(ctx, w, h, ann.drawOwl, op);
+        const inkFont = (this.getSettings && this.getSettings().inkFont) || 'Comic Neue';
+        drawInkOwl(ctx, w, h, ann.drawOwl, op, inkFont);
       }
     }
 
@@ -706,11 +965,19 @@ export class ModularPaperDeck3D {
     }
 
     const ease = 1 - Math.pow(1 - this.enterProgress, 3);
+    const s = this.getSettings();
+    const bobAmp = s.paperBobAmp ?? 0.016;
+    const bobSpeed = s.paperBobSpeed ?? 0.38;
+    const turnSpeed = s.pageTurnSpeed ?? 1.0;
+    const hlSpeed = s.highlightSpeed ?? 1.0;
+    const targetOp = s.paperOpacity ?? 0.995;
+    const shadowEnabled = s.paperShadows !== false;
+    const shadowInt = s.castShadowIntensity ?? 1.32;
 
-    // Calmer, slower vertical float (less distracting during lecture!)
+    // Calmer, configurable vertical float
     const targetPos = new THREE.Vector3(
       anchorPos.x - 0.34,
-      anchorPos.y + 0.04 + Math.sin(t * 0.38) * 0.016,
+      anchorPos.y + 0.04 + Math.sin(t * bobSpeed) * bobAmp,
       anchorPos.z + 2.35
     );
     const startPos = new THREE.Vector3(anchorPos.x - 3.2, anchorPos.y + 1.25, anchorPos.z + 5.9);
@@ -718,11 +985,12 @@ export class ModularPaperDeck3D {
 
     // Physical page-curl turn animation
     if (this.flipProgress < 1) {
-      this.flipProgress = Math.min(1, this.flipProgress + dt / this.flipDuration);
+      this.flipProgress = Math.min(1, this.flipProgress + (dt * turnSpeed) / this.flipDuration);
       if (!this.flipSwapped && this.flipProgress >= 0.48) {
         this.flipSwapped = true;
         this.displayPageIdx = this.currentPageIdx;
         this.inkProgress = 0;
+        this.inkStartMs = 0;
         this.inkPlaying = !!this.getPageAnnotation(this.displayPageIdx);
       }
       this.applySheetDeform(this.flipProgress, this.flipDir);
@@ -734,25 +1002,40 @@ export class ModularPaperDeck3D {
     // Gentle subtle sway instead of brisk wobble
     const flipYaw = this.flipProgress < 1 ? Math.sin(this.flipProgress * Math.PI) * 0.36 * this.flipDir : 0;
     this.group.rotation.set(
-      -0.035 + (1 - ease) * -0.18 + Math.sin(t * 0.28) * 0.008,
-      0.16 + (1 - ease) * -0.36 + flipYaw + Math.cos(t * 0.24) * 0.010,
+      -0.035 + (1 - ease) * -0.18 + Math.sin(t * bobSpeed * 0.72) * 0.008,
+      0.16 + (1 - ease) * -0.36 + flipYaw + Math.cos(t * bobSpeed * 0.62) * 0.010,
       -0.02 + (1 - ease) * -0.09
     );
     this.group.scale.setScalar(0.78 + ease * 0.22);
 
-    this.material.opacity = ease * 0.995;
+    this.material.opacity = ease * targetOp;
+    this.material.bumpScale = s.bumpScale ? s.bumpScale * 0.28 : 0.012;
     this.topBarMat.opacity = ease * 0.42;
 
     // Track active sphere with shadow light
+    this.mesh.castShadow = shadowEnabled;
     this.shadowLight.target.position.copy(anchorPos);
     this.shadowLight.position.set(anchorPos.x - 3.6, anchorPos.y + 2.4, anchorPos.z + 5.6);
-    this.shadowLight.intensity = ease * 1.32;
+    this.shadowLight.intensity = shadowEnabled ? ease * shadowInt : 0.35 * ease;
 
-    // Live wax-crayon drawing (~2.1s real wall-clock time so even low-FPS software WebGL completes smoothly)
+    // Redraw immediately whenever margin inkFont changes in Settings Studio
+    const curInkFont = s.inkFont || 'Comic Neue';
+    if (curInkFont !== this.lastInkFont) {
+      this.lastInkFont = curInkFont;
+      this.redrawCanvas();
+      if (document.fonts && document.fonts.load) {
+        document.fonts.load(`700 24px "${curInkFont}"`).then(() => {
+          if (this.lastInkFont === curInkFont) this.redrawCanvas();
+        }).catch(() => {});
+      }
+    }
+
+    // Live wax-crayon drawing (wall-clock time scaled by Highlight Speed slider)
     if (this.visible && this.enterProgress > 0.42 && this.flipProgress >= 1 && this.inkPlaying) {
       const now = performance.now();
       if (!this.inkStartMs) this.inkStartMs = now;
-      this.inkProgress = Math.min(1, (now - this.inkStartMs) / 2100);
+      const durMs = 2100 / Math.max(0.25, hlSpeed);
+      this.inkProgress = Math.min(1, (now - this.inkStartMs) / durMs);
       this.redrawCanvas();
       if (this.inkProgress >= 1) {
         this.inkPlaying = false;

@@ -85,9 +85,10 @@ function createIrisTexture() {
  * looks around curiously, and scans its head & amber eyes side-to-side reading the 3D PDF paper!
  */
 export class OwlOverlayAgent {
-  constructor(canvas, getPanelRect) {
+  constructor(canvas, getPanelRect, getSettings = null) {
     this.canvas = canvas;
     this.getPanelRect = getPanelRect;
+    this.getSettings = getSettings || (() => ({}));
     this.state = 'hidden'; // hidden | flying-in | perched-look | reading | flying-out
     this.stateTime = 0;
     this.totalTime = 0;
@@ -175,8 +176,8 @@ export class OwlOverlayAgent {
     if (!rect || rect.width === 0) {
       return new THREE.Vector3(0.4, 3.6, 0);
     }
-    // Perch cleanly along the top edge of the glassmorphic text box, clear of header & panel controls
-    return this.screenToWorld(rect.left + 148, rect.top + 13);
+    // Perch squarely ON TOP of the glass panel border so only the front claws hook over the rim
+    return this.screenToWorld(rect.left + 148, rect.top - 1);
   }
 
   buildOwl() {
@@ -185,83 +186,175 @@ export class OwlOverlayAgent {
     this.owlRoot.add(this.owlBody);
 
     const breastTex = createFeatherTexture('#f6f1e6', '#5f728a', true);
-    const wingTex = createFeatherTexture('#8194ad', '#2c3d54', true);
+    const wingTex = createFeatherTexture('#7a8ea8', '#243449', true);
     const faceTex = createFeatherTexture('#fbf8f1', '#9db0c7', false);
+
+    // Helper: creates a tapered curved individual feather vane (much richer than ellipsoids!)
+    const makeFeatherGeo = (w = 0.14, h = 0.30, bend = 0.03) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(0, h * 0.52);
+      shape.bezierCurveTo(w * 0.62, h * 0.25, w * 0.56, -h * 0.28, 0, -h * 0.52);
+      shape.bezierCurveTo(-w * 0.56, -h * 0.28, -w * 0.62, h * 0.25, 0, h * 0.52);
+      const geo = new THREE.ShapeGeometry(shape, 8);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        // Gentle cup curvature along width & length
+        pos.setZ(i, -bend * (px / (w * 0.5)) ** 2 - bend * 0.5 * (py / (h * 0.5)) ** 2);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    };
 
     const bodyMat = new THREE.MeshStandardMaterial({
       map: breastTex,
-      roughness: 0.72,
-      metalness: 0.04,
+      roughness: 0.78,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    const creamFeatherMat = new THREE.MeshStandardMaterial({
+      color: '#f7f2e8',
+      roughness: 0.80,
+      side: THREE.DoubleSide,
+    });
+    const speckFeatherMat = new THREE.MeshStandardMaterial({
+      color: '#e6e0d4',
+      roughness: 0.78,
+      side: THREE.DoubleSide,
     });
     const wingMat = new THREE.MeshStandardMaterial({
       map: wingTex,
-      roughness: 0.68,
-      metalness: 0.08,
+      roughness: 0.72,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    });
+    const slateFeatherMat = new THREE.MeshStandardMaterial({
+      color: '#5a6e87',
+      roughness: 0.74,
+      side: THREE.DoubleSide,
     });
     const darkMat = new THREE.MeshStandardMaterial({
-      color: '#233247',
-      roughness: 0.6,
-      metalness: 0.12,
+      color: '#253449',
+      roughness: 0.66,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
     });
     const talonMat = new THREE.MeshStandardMaterial({
       color: '#d99640',
-      roughness: 0.42,
+      roughness: 0.40,
       metalness: 0.25,
+    });
+    const clawTipMat = new THREE.MeshStandardMaterial({
+      color: '#1e2430',
+      roughness: 0.28,
+      metalness: 0.4,
     });
     const faceMat = new THREE.MeshStandardMaterial({
       map: faceTex,
-      roughness: 0.78,
+      roughness: 0.80,
+      side: THREE.DoubleSide,
     });
 
-    // 1) Torso (plump, sculpted snowy-owl egg silhouette)
-    const torsoGeo = new THREE.SphereGeometry(0.48, 32, 24);
-    torsoGeo.scale(0.88, 1.18, 0.82);
-    const torso = new THREE.Mesh(torsoGeo, bodyMat);
-    torso.position.set(0, 0.62, 0);
-    this.owlBody.add(torso);
+    // 1) Inner core torso (smaller so individual layered feathers define the outer silhouette!)
+    const coreGeo = new THREE.SphereGeometry(0.41, 24, 18);
+    coreGeo.scale(0.84, 1.15, 0.76);
+    const torsoCore = new THREE.Mesh(coreGeo, bodyMat);
+    torsoCore.position.set(0, 0.62, -0.02);
+    this.owlBody.add(torsoCore);
 
-    // Subtle dark mantle over upper back/shoulders
-    const mantleGeo = new THREE.SphereGeometry(0.46, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.52);
-    const mantle = new THREE.Mesh(mantleGeo, wingMat);
-    mantle.scale.set(0.92, 0.88, 0.84);
-    mantle.rotation.x = -0.35;
-    mantle.position.set(0, 0.84, -0.05);
-    this.owlBody.add(mantle);
+    // Individual overlapping breast & belly feather plumes (6 staggered scalloped rows!)
+    const chestFeatherGeo = makeFeatherGeo(0.18, 0.24, 0.028);
+    for (let r = 0; r < 6; r++) {
+      const v = r / 5; // 0 = upper chest, 1 = lower belly
+      const y = 0.94 - v * 0.62;
+      const radX = 0.26 + Math.sin(v * Math.PI) * 0.125;
+      const radZ = 0.24 + Math.sin(v * Math.PI) * 0.125;
+      const count = 6 + (r >= 2 && r <= 4 ? 2 : 0);
+      const span = 1.92;
+      for (let i = 0; i < count; i++) {
+        const u = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
+        const ang = u * (span * 0.5) + (r % 2 === 0 ? 0.04 : -0.04);
+        const f = new THREE.Mesh(
+          chestFeatherGeo,
+          (i + r) % 3 === 0 ? speckFeatherMat : r === 5 ? slateFeatherMat : creamFeatherMat
+        );
+        const sc = 0.88 + Math.sin(v * Math.PI) * 0.26;
+        f.scale.setScalar(sc);
+        f.position.set(Math.sin(ang) * radX, y, Math.cos(ang) * radZ + 0.02);
+        f.rotation.y = ang;
+        f.rotation.x = -0.16 + v * 0.22;
+        this.owlBody.add(f);
+      }
+    }
 
-    // 2) Fanned tail feathers
+    // Individual back/mantle scalloped slate feather rows
+    const mantleFeatherGeo = makeFeatherGeo(0.18, 0.26, 0.025);
+    for (let r = 0; r < 4; r++) {
+      const y = 0.94 - r * 0.17;
+      const count = 6;
+      for (let i = 0; i < count; i++) {
+        const u = (i / (count - 1)) * 2 - 1;
+        const ang = Math.PI + u * 0.95;
+        const f = new THREE.Mesh(mantleFeatherGeo, (i + r) % 2 === 0 ? wingMat : darkMat);
+        f.position.set(Math.sin(ang) * 0.35, y, Math.cos(ang) * 0.31 - 0.02);
+        f.rotation.y = ang;
+        f.rotation.x = 0.12;
+        this.owlBody.add(f);
+      }
+    }
+
+    // 2) Layered 7-feather tapered tail fan
     this.tailGroup = new THREE.Group();
-    this.tailGroup.position.set(0, 0.24, -0.26);
-    for (let i = -2; i <= 2; i++) {
-      const fGeo = new THREE.ConeGeometry(0.11, 0.58, 10);
-      fGeo.scale(1, 1, 0.25);
-      const feather = new THREE.Mesh(fGeo, i % 2 === 0 ? darkMat : wingMat);
-      feather.rotation.x = Math.PI * 0.76;
-      feather.rotation.z = i * 0.14;
-      feather.position.set(i * 0.085, -0.14, -0.1);
-      this.tailGroup.add(feather);
+    this.tailGroup.position.set(0, 0.28, -0.24);
+    const tailFeatherGeo = makeFeatherGeo(0.15, 0.56, 0.02);
+    for (let i = -3; i <= 3; i++) {
+      const f = new THREE.Mesh(tailFeatherGeo, Math.abs(i) % 2 === 0 ? darkMat : wingMat);
+      const len = 1.0 - Math.abs(i) * 0.06;
+      f.scale.set(0.95, len, 1);
+      f.rotation.x = Math.PI * 0.28;
+      f.rotation.z = i * 0.15;
+      f.position.set(i * 0.072, -0.16, -0.12 - (3 - Math.abs(i)) * 0.012);
+      this.tailGroup.add(f);
     }
     this.owlBody.add(this.tailGroup);
 
-    // 3) Articulated Left & Right Wings (shoulder pivot -> inner + outer primary sweep!)
+    // 3) Broad, rounded, lush owl wings (solid rounded shell + tightly shingled covert & primary feathers — NO spiky bat gaps!)
+    const covertGeo = makeFeatherGeo(0.20, 0.25, 0.022);
+    const broadPrimaryGeo = makeFeatherGeo(0.16, 0.44, 0.018);
     const makeWing = (side) => {
       const pivot = new THREE.Group();
-      pivot.position.set(side * 0.35, 0.90, -0.02);
+      pivot.position.set(side * 0.34, 0.89, -0.02);
 
-      const upperGeo = new THREE.SphereGeometry(0.30, 20, 14);
-      upperGeo.scale(0.52, 1.32, 0.22);
-      const upper = new THREE.Mesh(upperGeo, wingMat);
-      upper.position.set(side * 0.08, -0.32, 0.02);
-      upper.rotation.z = side * 0.08;
-      pivot.add(upper);
+      // Soft rounded sculpted wing silhouette core hugging the owl's flank
+      const wingCoreGeo = new THREE.SphereGeometry(0.32, 20, 16);
+      wingCoreGeo.scale(0.34, 1.38, 0.72);
+      const wingCore = new THREE.Mesh(wingCoreGeo, wingMat);
+      wingCore.position.set(side * 0.07, -0.34, -0.02);
+      wingCore.rotation.z = side * 0.12;
+      pivot.add(wingCore);
 
-      // Swept primary flight feather fan
-      for (let i = 0; i < 4; i++) {
-        const pfGeo = new THREE.ConeGeometry(0.075, 0.44 + i * 0.055, 8);
-        pfGeo.scale(1, 1, 0.18);
-        const pf = new THREE.Mesh(pfGeo, i % 2 === 0 ? darkMat : wingMat);
-        pf.position.set(side * (0.09 + i * 0.042), -0.45 + i * 0.03, -0.04);
-        pf.rotation.z = side * (0.06 + i * 0.04);
-        pf.rotation.x = Math.PI;
+      // Tightly overlapping scalloped upper covert feathers (3 lush arched rows)
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const cf = new THREE.Mesh(covertGeo, (r + c) % 2 === 0 ? slateFeatherMat : wingMat);
+          cf.scale.set(1.0 + r * 0.06, 0.92 + r * 0.08, 1);
+          cf.position.set(side * (0.105 + r * 0.008), -0.10 - r * 0.15, 0.09 - c * 0.10);
+          cf.rotation.y = side * (Math.PI * 0.48 - c * 0.08);
+          cf.rotation.x = 0.06;
+          cf.rotation.z = side * 0.10;
+          pivot.add(cf);
+        }
+      }
+
+      // Rounded overlapping flight feathers tucked along lower rear wing edge
+      for (let i = 0; i < 5; i++) {
+        const pf = new THREE.Mesh(broadPrimaryGeo, i % 2 === 0 ? darkMat : slateFeatherMat);
+        const arch = Math.sin((i / 4) * Math.PI);
+        pf.scale.set(1.08, 0.84 + arch * 0.24, 1);
+        pf.position.set(side * 0.095, -0.44 - arch * 0.08, 0.09 - i * 0.055);
+        pf.rotation.y = side * (Math.PI * 0.48 - i * 0.03);
+        pf.rotation.z = side * 0.12;
         pivot.add(pf);
       }
 
@@ -271,75 +364,97 @@ export class OwlOverlayAgent {
     this.wingLeft = makeWing(-1);
     this.wingRight = makeWing(1);
 
-    // 4) Gripping talons (sit directly ON top glass border of #node-panel!)
+    // 4) Feathered thigh fluff & curved gripping talons with distinct claws!
+    const thighFeatherGeo = makeFeatherGeo(0.16, 0.22, 0.025);
     [-0.17, 0.17].forEach((tx) => {
+      for (let k = -1; k <= 1; k++) {
+        const legF = new THREE.Mesh(thighFeatherGeo, creamFeatherMat);
+        legF.position.set(tx + k * 0.045, 0.16, 0.13);
+        legF.rotation.z = k * 0.16;
+        this.owlBody.add(legF);
+      }
       const foot = new THREE.Group();
-      foot.position.set(tx, 0.06, 0.12);
+      foot.position.set(tx, 0.045, 0.12);
       for (let toe = -1; toe <= 1; toe++) {
-        const claw = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.14, 6, 8), talonMat);
-        claw.rotation.x = Math.PI * 0.44;
-        claw.rotation.z = toe * 0.34;
-        claw.position.set(toe * 0.055, -0.02, 0.05);
-        foot.add(claw);
+        const toeSeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.030, 0.11, 6, 8), talonMat);
+        toeSeg.rotation.x = Math.PI * 0.46;
+        toeSeg.rotation.z = toe * 0.34;
+        toeSeg.position.set(toe * 0.052, -0.018, 0.045);
+        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.085, 8), clawTipMat);
+        claw.rotation.x = Math.PI * 0.80;
+        claw.position.set(toe * 0.072, -0.068, 0.105);
+        foot.add(toeSeg, claw);
       }
       this.owlBody.add(foot);
     });
 
-    // 5) Expressive Articulated Head
+    // 5) Expressive Feathered Head (clean natural contour — no doily ring!)
     this.headGroup = new THREE.Group();
     this.headGroup.position.set(0, 1.24, 0.04);
 
-    const headGeo = new THREE.SphereGeometry(0.41, 32, 24);
-    headGeo.scale(1.06, 0.9, 0.92);
+    const headGeo = new THREE.SphereGeometry(0.39, 28, 22);
+    headGeo.scale(1.08, 0.92, 0.90);
     const headMesh = new THREE.Mesh(headGeo, wingMat);
     this.headGroup.add(headMesh);
 
-    // Fluffy chest ruff collar (cartoony tactile feather layer!)
+    // Subtle soft throat/collar ruff blending head into chest
+    const ruffGeo = makeFeatherGeo(0.16, 0.20, 0.022);
     for (let i = -3; i <= 3; i++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), faceMat);
-      puff.scale.set(1.0, 0.72, 0.65);
-      puff.position.set(i * 0.088, -0.34 - Math.abs(i) * 0.015, 0.25 - Math.abs(i) * 0.028);
-      this.headGroup.add(puff);
+      const a = i * 0.32;
+      const rf = new THREE.Mesh(ruffGeo, Math.abs(i) % 2 === 0 ? creamFeatherMat : speckFeatherMat);
+      rf.position.set(Math.sin(a) * 0.32, -0.32 - Math.abs(i) * 0.008, Math.cos(a) * 0.28);
+      rf.rotation.y = a;
+      rf.rotation.x = -0.22;
+      this.headGroup.add(rf);
     }
 
-    // Heart-shaped luminous facial disc with layered dark rim border
+    // Heart-shaped luminous facial disc with sleek dark rim border
     [-0.145, 0.145].forEach((fx) => {
-      const rim = new THREE.Mesh(new THREE.CircleGeometry(0.245, 28), darkMat);
-      rim.position.set(fx, -0.01, 0.342);
+      const rim = new THREE.Mesh(new THREE.CircleGeometry(0.242, 28), darkMat);
+      rim.position.set(fx, -0.01, 0.336);
       rim.rotation.y = fx < 0 ? -0.14 : 0.14;
       this.headGroup.add(rim);
 
-      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.222, 28), faceMat);
-      disc.position.set(fx, -0.01, 0.352);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.220, 28), faceMat);
+      disc.position.set(fx, -0.01, 0.346);
       disc.rotation.y = fx < 0 ? -0.14 : 0.14;
       this.headGroup.add(disc);
     });
-    const bridge = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), faceMat);
+    const bridge = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 12), faceMat);
     bridge.scale.set(0.75, 1.25, 0.3);
-    bridge.position.set(0, -0.09, 0.34);
+    bridge.position.set(0, -0.09, 0.336);
     this.headGroup.add(bridge);
 
-    // Expressive feathered brow ridges + ear tufts (articulate when reading vs. glancing!)
+    // Soft feathered brow ridges (gentle slight thoughtful V — NOT angry!)
     this.brows = [];
-    [-0.16, 0.16].forEach((bx, i) => {
-      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.17, 6, 10), darkMat);
+    [-0.155, 0.155].forEach((bx, i) => {
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.16, 6, 10), darkMat);
       brow.position.set(bx, 0.175, 0.39);
-      brow.rotation.z = Math.PI * 0.5 + (i === 0 ? -0.16 : 0.16);
+      brow.rotation.z = Math.PI * 0.5 + (i === 0 ? -0.09 : 0.09);
       this.headGroup.add(brow);
       this.brows.push(brow);
     });
 
-    [-0.29, 0.29].forEach((ex, i) => {
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.32, 12), darkMat);
-      tuft.position.set(ex, 0.35, 0.04);
-      tuft.rotation.z = i === 0 ? 0.34 : -0.34;
-      tuft.rotation.x = 0.12;
-      this.headGroup.add(tuft);
+    // Multi-layered curved plumicorn ear tufts (3 individual feathers per tuft!)
+    const tuftFeatherGeo = makeFeatherGeo(0.11, 0.30, 0.02);
+    [-1, 1].forEach((side) => {
+      const tg = new THREE.Group();
+      tg.position.set(side * 0.27, 0.30, 0.05);
+      for (let k = 0; k < 3; k++) {
+        const tf = new THREE.Mesh(tuftFeatherGeo, k === 1 ? wingMat : darkMat);
+        tf.scale.set(0.9 - k * 0.14, 1.05 - k * 0.14, 1);
+        tf.position.set(side * k * 0.038, k * 0.025, -k * 0.022);
+        tf.rotation.z = -side * (0.28 + k * 0.14);
+        tf.rotation.y = side * 0.22;
+        tg.add(tf);
+      }
+      this.headGroup.add(tg);
     });
 
-    // Humanlike expressive eyes: wide off-white glossy sclera + radial golden-amber iris + pupil + double specular catchlight!
+    // Humanlike expressive eyes: wide off-white glossy sclera + radial golden-amber iris + upper & lower squinting lids
     this.pupils = [];
     this.eyelids = [];
+    this.lowerLids = [];
     const scleraMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.14, metalness: 0.02 });
     const irisTex = createIrisTexture();
     const irisMat = new THREE.MeshBasicMaterial({ map: irisTex });
@@ -351,13 +466,11 @@ export class OwlOverlayAgent {
       socket.position.set(ex, 0.02, 0.335);
       socket.rotation.y = ex < 0 ? -0.11 : 0.11;
 
-      // Wide sclera oval makes gaze direction unmistakable from across the room!
       const sclera = new THREE.Mesh(new THREE.CircleGeometry(0.145, 32), scleraMat);
       sclera.scale.set(1.06, 0.96, 1);
       sclera.position.z = 0.026;
       socket.add(sclera);
 
-      // Movable iris + pupil + glossy double catchlight group
       const gazeGroup = new THREE.Group();
       gazeGroup.position.z = 0.036;
       const iris = new THREE.Mesh(new THREE.CircleGeometry(0.088, 28), irisMat);
@@ -371,22 +484,32 @@ export class OwlOverlayAgent {
       socket.add(gazeGroup);
       this.pupils.push(gazeGroup);
 
-      // Curved upper eyelid for blinking & thoughtful squinting while reading
-      const lid = new THREE.Mesh(
+      // Upper eyelid (blink + slight thoughtful squint)
+      const upperLid = new THREE.Mesh(
         new THREE.PlaneGeometry(0.32, 0.28),
-        new THREE.MeshStandardMaterial({ color: '#7588a3', roughness: 0.75 })
+        new THREE.MeshStandardMaterial({ color: '#70839e', roughness: 0.78 })
       );
-      lid.position.set(0, 0.145, 0.048);
-      lid.scale.y = 0.08;
-      socket.add(lid);
-      this.eyelids.push(lid);
+      upperLid.position.set(0, 0.145, 0.048);
+      upperLid.scale.y = 0.08;
+      socket.add(upperLid);
+      this.eyelids.push(upperLid);
+
+      // Lower eyelid (subtle upward squint when concentrating hard on reading!)
+      const lowerLid = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.32, 0.18),
+        new THREE.MeshStandardMaterial({ color: '#d7d1c5', roughness: 0.80 })
+      );
+      lowerLid.position.set(0, -0.145, 0.048);
+      lowerLid.scale.y = 0.05;
+      socket.add(lowerLid);
+      this.lowerLids.push(lowerLid);
 
       this.headGroup.add(socket);
     });
 
     // Small sculpted hooked bronze beak
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.18, 12), talonMat);
-    beak.rotation.x = Math.PI * 0.70;
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.064, 0.18, 12), talonMat);
+    beak.rotation.x = Math.PI * 0.72;
     beak.position.set(0, -0.10, 0.425);
     this.headGroup.add(beak);
 
@@ -409,6 +532,10 @@ export class OwlOverlayAgent {
   }
 
   enter() {
+    if (this.getSettings().owlEnabled === false) {
+      this.exit();
+      return;
+    }
     if (this.contextLost) return;
     if (!this.initialized) {
       try {
@@ -453,9 +580,11 @@ export class OwlOverlayAgent {
   };
 
   animate = (ts) => {
-    if (this.state === 'hidden' || this.contextLost) {
+    const s = this.getSettings();
+    if (this.state === 'hidden' || this.contextLost || s.owlEnabled === false) {
       if (this.renderer) this.renderer.clear();
       if (this.canvas) this.canvas.hidden = true;
+      this.state = 'hidden';
       this.rafId = null;
       return;
     }
@@ -463,9 +592,11 @@ export class OwlOverlayAgent {
     this.rafId = requestAnimationFrame(this.animate);
     const dt = this.lastTs ? Math.min(0.12, (ts - this.lastTs) / 1000) : 0.016;
     this.lastTs = ts;
-    this.totalTime += dt;
-
-    this.stateTime += dt;
+    const readSpeed = s.owlReadSpeed ?? 1.0;
+    const scaledDt = this.state === 'reading' ? dt * readSpeed : dt;
+    this.totalTime += scaledDt;
+    this.stateTime += scaledDt;
+    if (this.owlRoot) this.owlRoot.scale.setScalar(s.owlScale ?? 0.54);
     const perch = this.getPerchWorldPos();
 
     // Natural blinking scheduler
@@ -475,11 +606,21 @@ export class OwlOverlayAgent {
       this.blinkTimer = 2.6 + Math.random() * 2.8;
     }
     this.blinkAmt = Math.max(0, this.blinkAmt - dt * 6.5);
-    const lidScale = Math.sin(this.blinkAmt * Math.PI);
+    const blinkVal = Math.sin(this.blinkAmt * Math.PI);
+    const targetSquint = this.state === 'reading' && (this.stateTime % 9.5) < 7.6 ? 1 : 0;
+    this.readSquint = (this.readSquint || 0) + (targetSquint - (this.readSquint || 0)) * 0.08;
+    const upperAmt = Math.max(blinkVal * 1.02, this.readSquint * 0.24);
     this.eyelids.forEach((lid) => {
-      lid.scale.y = Math.max(0.01, lidScale * 1.02);
-      lid.position.y = 0.13 - lidScale * 0.13;
+      lid.scale.y = Math.max(0.01, upperAmt);
+      lid.position.y = 0.145 - upperAmt * 0.135;
     });
+    if (this.lowerLids) {
+      const lowerAmt = this.readSquint * 0.28 + blinkVal * 0.12;
+      this.lowerLids.forEach((lid) => {
+        lid.scale.y = Math.max(0.01, lowerAmt);
+        lid.position.y = -0.145 + lowerAmt * 0.088;
+      });
+    }
 
     // Landing puff ring animation
     if (this.ringProgress < 1) {
@@ -579,12 +720,12 @@ export class OwlOverlayAgent {
       this.wingLeft.rotation.z = 0.08 + Math.sin(t * 1.4) * 0.015;
       this.wingRight.rotation.z = -0.08 - Math.sin(t * 1.4) * 0.015;
 
-      // Expressive brow ridges furrow slightly when concentrating, lift when glancing at the room
+      // Expressive brow ridges tilt gently in a thoughtful V while concentrating, relax when glancing up
       if (this.brows) {
-        const browTargetY = isReading ? 0.155 : 0.20;
+        const browTargetY = isReading ? 0.168 : 0.195;
         this.brows.forEach((b, bi) => {
           b.position.y += (browTargetY - b.position.y) * 0.1;
-          const tilt = isReading ? (bi === 0 ? -0.26 : 0.26) : (bi === 0 ? 0.08 : -0.08);
+          const tilt = isReading ? (bi === 0 ? -0.10 : 0.10) : (bi === 0 ? 0.04 : -0.04);
           b.rotation.z += (Math.PI * 0.5 + tilt - b.rotation.z) * 0.1;
         });
       }

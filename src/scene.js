@@ -441,8 +441,8 @@ export class SpatialLectureScene {
 
     // Two cleanly anchored hemisphere headers so the Half I / Half II split never collides with 3D labels
     const headers = [
-      { side: 'left', text: 'HALF I · EXPERTISE, BIAS & CREATIVITY', color: '#fbbf24' },
-      { side: 'right', text: 'HALF II · AI BIAS & PURE REASON', color: '#22d3ee' },
+      { side: 'left', text: 'PART I · EXPERTISE, BIAS & CREATIVITY', color: '#fbbf24' },
+      { side: 'right', text: 'PART II · AI BIAS & PURE REASON', color: '#22d3ee' },
     ];
     this.halfBadges = headers.map((h) => {
       const el = document.createElement('div');

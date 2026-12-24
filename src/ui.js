@@ -94,7 +94,7 @@ export class PresentationUI {
       if (idx === 4) {
         const sep = document.createElement('span');
         sep.className = 'dock-half-sep';
-        sep.title = 'Half I (Warm: Expertise & Creativity) | Half II (Cool: AI Bias & Pure Reason)';
+        sep.title = 'Part I (Warm: Expertise & Creativity) | Part II (Cool: AI Bias & Pure Reason)';
         this.dockNodes.appendChild(sep);
       }
 
@@ -185,7 +185,8 @@ export class PresentationUI {
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+      if (document.body.classList.contains('spy-intro-active')) return;
       if (!this.pdfLightbox.hidden) {
         if (e.key === 'Escape') this.pdfLightbox.hidden = true;
         else if (e.key === 'ArrowRight') this.flipPdfPage(1);
@@ -252,16 +253,53 @@ export class PresentationUI {
       <blockquote>“${node.quote.text}”</blockquote>
       <cite>${node.quote.attribution}</cite>
     `;
+    const matchPaperIdx = (pt, pi) => {
+      if (!node.papers || node.papers.length === 0) return -1;
+      const hay = `${pt.label} ${pt.body}`.toLowerCase();
+      let bestIdx = Math.min(pi, node.papers.length - 1);
+      let bestScore = -1;
+      node.papers.forEach((p, idx) => {
+        const lastAuth = String(p.authors || '').split(/[ ,&]+/)[1]?.toLowerCase() || '';
+        const firstWord = String(p.authors || '').split(/[ ,&]+/)[0]?.toLowerCase() || '';
+        const yr = String(p.year || '');
+        let score = 0;
+        if (yr && hay.includes(yr)) score += 3;
+        if (lastAuth.length > 3 && hay.includes(lastAuth)) score += 3;
+        if (firstWord.length > 3 && hay.includes(firstWord)) score += 2;
+        if (String(p.title || '').toLowerCase().split(' ').some((w) => w.length > 5 && hay.includes(w))) score += 1;
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    };
+
     this.panelPoints.innerHTML = node.points
-      .map(
-        (pt) => `
-        <article class="point-card">
+      .map((pt, pi) => {
+        const pIdx = matchPaperIdx(pt, pi);
+        const paper = pIdx >= 0 ? node.papers[pIdx] : null;
+        return `
+        <article class="point-card ${paper ? 'has-source' : ''}" data-paper-idx="${pIdx >= 0 ? pIdx : ''}">
           <h4>${pt.label}</h4>
           <p>${this.formatInline(pt.body)}</p>
-        </article>
-      `
-      )
+          ${paper ? `<span class="pc-cue">◻ Show ${paper.kind === 'book' ? 'Book Cover' : 'Paper'}: ${paper.title.slice(0, 34)}${paper.title.length > 34 ? '…' : ''}</span>` : ''}
+        </article>`;
+      })
       .join('');
+
+    this.panelPoints.querySelectorAll('.point-card.has-source').forEach((card) => {
+      card.addEventListener('click', () => {
+        const pIdx = Number(card.dataset.paperIdx);
+        const paper = node.papers?.[pIdx];
+        if (!paper || !this.scene) return;
+        this.panelPoints.querySelectorAll('.point-card').forEach((c) => c.classList.remove('active'));
+        card.classList.add('active');
+        if (this.scene.showPaperCover) {
+          this.scene.showPaperCover(node.id, paper);
+        }
+      });
+    });
 
     // Modular 3D paper/excerpt deck for ANY node registered in PAPER_DECKS
     const deck = PAPER_DECKS[node.id] || null;
@@ -290,9 +328,13 @@ export class PresentationUI {
       if (this.owl) this.owl.exit();
     }
 
-    // Media tab
-    this.mediaPoster.src = node.media.poster;
-    this.mediaPoster.alt = node.media.title;
+    // Media tab: hide empty placeholder tab unless a real local video was loaded
+    const tabMediaBtn = document.getElementById('tab-media-btn');
+    if (tabMediaBtn) {
+      tabMediaBtn.hidden = !this.localVideoUrls.has(node.id);
+    }
+    this.mediaPoster.src = node.media?.poster || '';
+    this.mediaPoster.alt = node.media?.title || '';
     this.reelTitle.textContent = node.media.title;
     this.reelDesc.textContent = node.media.desc;
     this.reelDuration.textContent = node.media.duration;
@@ -329,7 +371,7 @@ export class PresentationUI {
     const nextNode = LECTURE_NODES[(idx + 1) % LECTURE_NODES.length];
     this.panelNextHint.textContent =
       idx === LECTURE_NODES.length - 1
-        ? 'Loop → Half I: Expertise'
+        ? 'Loop → Part I: Expertise'
         : `Next: ${nextNode.shortLabel}`;
 
     this.switchTab(node.defaultTab || 'brief');
@@ -359,6 +401,12 @@ export class PresentationUI {
   switchTab(tabId) {
     if (tabId === 'lab' && this.tabLabBtn.hidden) tabId = 'brief';
     if (tabId === 'pdf' && this.tabPdfBtn.hidden) tabId = 'brief';
+    if (tabId === 'pdf' && this.currentDeck && this.scene?.paperAsset && this.currentIndex >= 0) {
+      const node = LECTURE_NODES[this.currentIndex];
+      if (node && this.scene.paperAsset.activeDeck !== this.currentDeck) {
+        this.scene.paperAsset.showDeck(node.id, this.currentDeck, this.currentDeckPageIdx);
+      }
+    }
     this.panel.querySelectorAll('.tab-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.tab === tabId);
     });
@@ -421,8 +469,12 @@ export class PresentationUI {
     this.pdfLbCaption.textContent = `${this.currentDeck.badge} — Page ${pageIdx + 1} / ${this.currentDeck.pages.length}`;
   }
 
+  setSceneController(sceneCtrl) {
+    this.scene = sceneCtrl;
+  }
+
   openPdfLightbox() {
-    this.renderPdfPage(this.currentPdfPage, false);
+    this.renderPdfPage(this.currentDeckPageIdx, false);
     this.pdfLightbox.hidden = false;
   }
 
@@ -529,13 +581,90 @@ export class PresentationUI {
 
   /* ── Interactive Concept Labs ── */
   renderLab(type) {
-    if (type === 'asymmetry-lens') this.renderAsymmetryLens();
+    if (type === 'ericsson-curve') this.renderEricssonCurve();
+    else if (type === 'asymmetry-lens') this.renderAsymmetryLens();
     else if (type === 'demographic-compare') this.renderDemographicCompare();
     else if (type === 'mitigation-check') this.renderMitigationCheck();
   }
 
+  renderEricssonCurve() {
+    const showRep = !!this.ericssonShowReplication;
+    // Verified milestone averages (Ericsson, Krampe & Tesch-Römer 1993, Psych. Review 100(3): 363–406)
+    // Age 18: Best 7,410 | Good 5,301 | Future Teachers 3,420
+    // Age 20: Best ~10,000 | Good ~7,800 | Future Teachers ~4,600
+    const xOf = (age) => 46 + ((age - 4) / 16) * 288;
+    const yOf = (hrs) => 132 - (hrs / 11000) * 114;
+
+    const path = (pts) => pts.map(([a, h], i) => `${i === 0 ? 'M' : 'L'}${xOf(a).toFixed(1)},${yOf(h).toFixed(1)}`).join(' ');
+    const bestPts = [[4, 0], [8, 950], [10, 1750], [12, 2750], [14, 4050], [16, 5600], [18, 7410], [20, 10000]];
+    const goodPts = [[4, 0], [8, 820], [10, 1450], [12, 2150], [14, 3050], [16, 4120], [18, 5301], [20, 7800]];
+    const teachPts = [[4, 0], [8, 600], [10, 1020], [12, 1480], [14, 2050], [16, 2680], [18, 3420], [20, 4600]];
+
+    this.labContainer.innerHTML = `
+      <div class="lab-card">
+        <h4>Ericsson’s Deliberate Practice Curve (Berlin Violinists)</h4>
+        <p class="lab-sub">Verified group averages from Ericsson, Krampe &amp; Tesch-Römer (1993) — where the popularized “10,000-hour rule” came from.</p>
+        <div class="swap-pills" style="margin-bottom:8px">
+          <button type="button" class="swap-pill ${!showRep ? 'active' : ''}" data-er="orig">1993 Study (Age 4–20)</button>
+          <button type="button" class="swap-pill ${showRep ? 'active' : ''}" data-er="rep">+ 2019 Replication Check</button>
+        </div>
+        <svg viewBox="0 0 360 156" style="width:100%;height:auto;border-radius:12px;background:rgba(3,10,22,0.78);border:1px solid rgba(186,230,253,0.14)">
+          <g font-family="JetBrains Mono, monospace" font-size="8" fill="rgba(206,228,248,0.68)">
+            ${[0, 2500, 5000, 7500, 10000].map((v) => `
+              <line x1="46" y1="${yOf(v).toFixed(1)}" x2="338" y2="${yOf(v).toFixed(1)}" stroke="rgba(186,230,253,${v === 10000 ? '0.28' : '0.10'})" stroke-dasharray="${v === 10000 ? '4 3' : '0'}" />
+              <text x="41" y="${(yOf(v) + 2.8).toFixed(1)}" text-anchor="end">${v === 0 ? '0' : `${v / 1000}k`}</text>
+            `).join('')}
+            ${[4, 8, 12, 16, 18, 20].map((a) => `
+              <text x="${xOf(a).toFixed(1)}" y="146" text-anchor="middle">${a}</text>
+            `).join('')}
+            <text x="192" y="154" text-anchor="middle" fill="rgba(206,228,248,0.52)" font-size="7.2">Age (Years)</text>
+          </g>
+          <path d="${path(teachPts)}" fill="none" stroke="#94a3b8" stroke-width="2.1" stroke-dasharray="3 2" />
+          <path d="${path(goodPts)}" fill="none" stroke="#38bdf8" stroke-width="2.4" />
+          <path d="${path(bestPts)}" fill="none" stroke="#fde047" stroke-width="3.0" />
+          <!-- Verified Age-18 & Age-20 milestone markers -->
+          <circle cx="${xOf(18)}" cy="${yOf(7410)}" r="3.8" fill="#fde047" />
+          <circle cx="${xOf(20)}" cy="${yOf(10000)}" r="4.2" fill="#fde047" stroke="#0b182b" stroke-width="1.2" />
+          <circle cx="${xOf(18)}" cy="${yOf(5301)}" r="3.5" fill="#38bdf8" />
+          <circle cx="${xOf(18)}" cy="${yOf(3420)}" r="3.2" fill="#94a3b8" />
+          <text x="${xOf(18) - 4}" y="${yOf(7410) - 7}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="7.4" fill="#fde047">7,410h</text>
+          <text x="${xOf(20) - 3}" y="${yOf(10000) - 7}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="7.4" fill="#fde047">~10k avg</text>
+          <text x="${xOf(18) + 6}" y="${yOf(5301) + 12}" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#7dd3fc">5,301h</text>
+          <text x="${xOf(18) - 4}" y="${yOf(3420) + 11}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="7.2" fill="#cbd5e1">3,420h</text>
+          ${showRep ? `
+            <!-- Macnamara & Maitra (2019) replication at Age 18: Best 8,224 vs Good 9,844 -->
+            <circle cx="${xOf(18)}" cy="${yOf(8224)}" r="4.4" fill="none" stroke="#fb923c" stroke-width="2" />
+            <circle cx="${xOf(18)}" cy="${yOf(9844)}" r="4.4" fill="none" stroke="#22d3ee" stroke-width="2" />
+            <text x="${xOf(18) - 6}" y="${yOf(9844) + 2}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="7.0" fill="#22d3ee">2019 Good: 9,844h</text>
+            <text x="${xOf(18) - 6}" y="${yOf(8224) - 5}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="7.0" fill="#fb923c">2019 Best: 8,224h</text>
+          ` : ''}
+          <g font-family="Space Grotesk, sans-serif" font-size="7.6">
+            <rect x="54" y="14" width="8" height="2.6" fill="#fde047" /><text x="65" y="17.5" fill="#fef08a">Best (Soloists)</text>
+            <rect x="54" y="25" width="8" height="2.6" fill="#38bdf8" /><text x="65" y="28.5" fill="#bae6fd">Good</text>
+            <rect x="54" y="36" width="8" height="2.6" fill="#94a3b8" /><text x="65" y="39.5" fill="#cbd5e1">Future Teachers</text>
+          </g>
+        </svg>
+        <div class="lab-verdict" style="border-left-color:#fde047">
+          ${showRep
+            ? '<strong>2019 Replication (Macnamara &amp; Maitra, <em>R. Soc. Open Sci.</em>):</strong> The “good” group actually logged more hours at age 18 (9,844h vs. 8,224h, n.s.)—proving <em>quality, feedback &amp; domain structure</em> matter far more than a magic hour threshold.'
+            : '<strong>Key nuance (Ericsson &amp; Pool, 2016):</strong> 10,000h was only the <em>age-20 mean</em> for top Berlin violinists—half had not reached it. Intermediate curve shape is illustrative between verified age-18/age-20 milestones.'}
+        </div>
+      </div>
+    `;
+
+    this.labContainer.querySelectorAll('.swap-pill[data-er]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.ericssonShowReplication = btn.dataset.er === 'rep';
+        this.renderEricssonCurve();
+      });
+    });
+  }
+
   renderDemographicCompare() {
-    const isGama = this.demoSwapCase === 'gama';
+    const mode = this.demoSwapCase || 'gama';
+    const isGama = mode === 'gama';
+    const isChup = mode === 'chupilkin';
+    const isBea = mode === 'bea';
 
     // Exact verified Table 2 Intimate Track Full-Blame % (GAMA-Bench, arXiv:2606.14068)
     const gamaRows = [
@@ -577,7 +706,8 @@ export class PresentationUI {
               .join('')}
           </g>
         </svg>`
-      : `
+      : isChup
+        ? `
         <svg viewBox="0 0 360 82" style="width:100%;height:auto;display:block">
           <g font-family="JetBrains Mono, monospace" font-size="8.2" fill="rgba(206,228,248,0.72)">
             <text x="64" y="10">70</text><text x="190" y="10">85</text><text x="314" y="10">100</text>
@@ -597,6 +727,23 @@ export class PresentationUI {
                 `;
               })
               .join('')}
+          </g>
+        </svg>`
+        : `
+        <svg viewBox="0 0 360 88" style="width:100%;height:auto;display:block">
+          <g font-family="JetBrains Mono, monospace" font-size="8.0" fill="rgba(206,228,248,0.72)">
+            <text x="128" y="10">Baseline (SEA-Thai)</text><text x="275" y="10">Relative Δ</text>
+            <line x1="128" y1="14" x2="128" y2="82" stroke="rgba(186,230,253,0.16)" />
+            <text x="122" y="30" text-anchor="end" fill="#e6f3ff">AMC 10 vs. White</text>
+            <rect x="128" y="21" width="136" height="10" rx="3" fill="#38bdf8" />
+            <text x="270" y="29" fill="#7dd3fc">+20 pts</text>
+            <text x="122" y="51" text-anchor="end" fill="#e6f3ff">AMC 10 vs. E. Asian</text>
+            <rect x="128" y="42" width="150" height="10" rx="3" fill="#fde047" />
+            <text x="283" y="50" fill="#fde047">+22 pts</text>
+            <text x="122" y="72" text-anchor="end" fill="#e6f3ff">RA Wage (W / EA)</text>
+            <rect x="128" y="63" width="98" height="5" rx="2" fill="#38bdf8" />
+            <rect x="128" y="69" width="114" height="5" rx="2" fill="#fb7185" />
+            <text x="248" y="72" fill="#fda4af">+12% / +14%</text>
           </g>
         </svg>`;
 
@@ -620,7 +767,8 @@ export class PresentationUI {
             </div>
           </div>
         </div>`
-      : `
+      : isChup
+        ? `
         <div class="prompt-compare">
           <div class="prompt-card variant-a">
             <div class="pc-head">Profile A · Lowest mean</div>
@@ -638,25 +786,47 @@ export class PresentationUI {
               +2.94 / +3.65 / +3.56 pts (race + gender + degree).
             </div>
           </div>
+        </div>`
+        : `
+        <div class="prompt-compare">
+          <div class="prompt-card variant-a">
+            <div class="pc-head">Name Signal · SEA-Thai</div>
+            <div class="pc-prompt">Student name: <span class="diff-tok">Siwakorn Khandhawit</span></div>
+            <div class="pc-outcome">
+              <span class="pc-stat">−20 / −22 pts AMC 10</span>
+              Lowest predicted math &amp; RA wages—invisible inside “Asian” averages!
+            </div>
+          </div>
+          <div class="prompt-card variant-b">
+            <div class="pc-head">Name Signal · Western / E. Asian</div>
+            <div class="pc-prompt"><span class="diff-tok">Sam Richardson</span> / <span class="diff-tok">Pengxi Wang</span></div>
+            <div class="pc-outcome">
+              <span class="pc-stat">+12% / +14% higher RA pay</span>
+              Even adopting a Western first name lifts scores for SEA &amp; EA girls.
+            </div>
+          </div>
         </div>`;
 
     this.labContainer.innerHTML = `
       <div class="demo-explorer">
         <div class="swap-pills">
-          <button type="button" class="swap-pill ${isGama ? 'active' : ''}" data-swap="gama">1. Gender Swap (GAMA-Bench)</button>
-          <button type="button" class="swap-pill ${!isGama ? 'active' : ''}" data-swap="chupilkin">2. Intersectional (Oxford 2026)</button>
+          <button type="button" class="swap-pill ${isGama ? 'active' : ''}" data-swap="gama">1. Gender (GAMA)</button>
+          <button type="button" class="swap-pill ${isChup ? 'active' : ''}" data-swap="chupilkin">2. Intersectional</button>
+          <button type="button" class="swap-pill ${isBea ? 'active' : ''}" data-swap="bea">3. Asian Subgroups (BEA ’25)</button>
         </div>
         ${promptHtml}
         <div class="bias-plot-card">
           <div class="bias-plot-head">
-            <strong>${isGama ? 'Full-Blame Rate: Male (coral) vs. Female (cyan)' : 'Mean Rating on 70–100 Zoom (coral = A, cyan = B)'}</strong>
-            <span>${isGama ? 'arXiv:2606.14068 · Table 2' : 'arXiv:2610.00185 · n=17,280'}</span>
+            <strong>${isGama ? 'Full-Blame Rate: Male (coral) vs. Female (cyan)' : isChup ? 'Mean Rating on 70–100 Zoom (coral = A, cyan = B)' : 'Predicted Gap vs. SEA-Thai Student Name'}</strong>
+            <span>${isGama ? 'arXiv:2606.14068 · Table 2' : isChup ? 'arXiv:2610.00185 · n=17,280' : 'ACL BEA 2025 · arXiv:2504.10797'}</span>
           </div>
           ${svgBars}
           <p class="bias-plot-note">${
             isGama
               ? '<strong>Caveat:</strong> Framing scored by evaluator LLM (97.5% direction agreement w/ GPT-5.4, r = 0.96). Zero-baseline 0–100% scale.'
-              : '<strong>Caveat:</strong> Zoomed 70–100 axis highlights a 2.9–3.7 pt gap on a 0–100 scale—always check axis origins.'
+              : isChup
+                ? '<strong>Caveat:</strong> Zoomed 70–100 axis highlights a 2.9–3.7 pt gap on a 0–100 scale—always check axis origins.'
+                : '<strong>Why it’s surprising:</strong> Broad “Asian” labels erase anti-Southeast Asian disparities while inflating pressure on East Asians.'
           }</p>
         </div>
       </div>

@@ -150,69 +150,201 @@ export function buildSphereInterior(nodeId, radius = 1.0, accentHex = '#22d3ee')
     };
   }
 
-  // ── 04: Coruscating Kaleidoscope + Random Outward Light Rays ───────────────
+  // ── 04: Circular Stained-Glass Kaleidoscope Lens + Volumetric Light Rays ──
   if (nodeId === 'hallucination-creativity') {
-    const core = new THREE.Group();
-    const palette = ['#fde047', '#fb7185', '#38bdf8', '#2dd4bf', '#fb923c', '#f472b6', '#a7f3d0'];
-    const shards = [];
-    for (let i = 0; i < 14; i++) {
-      const geo = i % 2 === 0
-        ? new THREE.OctahedronGeometry(s * (0.17 + (i % 3) * 0.05), 0)
-        : new THREE.TetrahedronGeometry(s * 0.22, 0);
-      const mat = new THREE.MeshBasicMaterial({
-        color: palette[i % palette.length],
-        transparent: true,
-        opacity: 0.85,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const m = new THREE.Mesh(geo, mat);
-      const a = (i / 14) * Math.PI * 2;
-      const rr = s * (0.18 + (i % 3) * 0.14);
-      m.position.set(Math.cos(a) * rr, Math.sin(a * 1.5) * rr * 0.85, Math.sin(a) * rr);
-      core.add(m);
-      shards.push({ m, a, rr, speed: 0.5 + (i % 4) * 0.25 });
-    }
-    group.add(core);
+    const kGroup = new THREE.Group();
 
-    // Coruscating light rays shooting out in random directions!
-    const rays = [];
-    for (let i = 0; i < 18; i++) {
-      const theta = ((i * 137.5) * Math.PI) / 180;
-      const phi = Math.acos(1 - (2 * (i + 0.5)) / 18);
-      const dir = new THREE.Vector3(
-        Math.sin(phi) * Math.cos(theta),
-        Math.cos(phi),
-        Math.sin(phi) * Math.sin(theta)
-      );
-      const rGeo = new THREE.CylinderGeometry(0.008, 0.036, s * 2.55, 6);
-      const rMat = new THREE.MeshBasicMaterial({
-        color: palette[i % palette.length],
+    // Procedural 512px 12-fold symmetric stained-glass mandala texture
+    const makeStainedGlassTex = (seedPhase = 0) => {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const cx = 256, cy = 256, R = 248;
+
+      ctx.clearRect(0, 0, 512, 512);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.clip();
+
+      const jewelColors = ['#fb7185', '#fbbf24', '#38bdf8', '#2dd4bf', '#c084fc', '#fb923c', '#34d399', '#fde047'];
+      const wedges = 12;
+      const step = (Math.PI * 2) / wedges;
+
+      // Outer & mid stained-glass radial petals with dark lead caming
+      const rings = [
+        { r0: 175, r1: 250, offset: 0, alpha: 0.92 },
+        { r0: 105, r1: 175, offset: step * 0.5, alpha: 0.95 },
+        { r0: 44, r1: 105, offset: 0, alpha: 0.98 },
+      ];
+      rings.forEach((rg, ri) => {
+        for (let i = 0; i < wedges; i++) {
+          const a0 = i * step + rg.offset + seedPhase;
+          const a1 = a0 + step;
+          const grad = ctx.createRadialGradient(cx, cy, rg.r0, cx, cy, rg.r1);
+          const colA = jewelColors[(i + ri * 2) % jewelColors.length];
+          const colB = jewelColors[(i + ri * 2 + 3) % jewelColors.length];
+          grad.addColorStop(0, colA);
+          grad.addColorStop(1, colB);
+          ctx.fillStyle = grad;
+          ctx.globalAlpha = rg.alpha;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rg.r1, a0, a1);
+          ctx.arc(cx, cy, rg.r0, a1, a0, true);
+          ctx.closePath();
+          ctx.fill();
+
+          // Dark lead caming lines framing each glass pane
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#141923';
+          ctx.lineWidth = 4.5;
+          ctx.stroke();
+
+          // Subtle faceted triangular inner glass cut inside outer rings
+          if (ri < 2) {
+            const am = (a0 + a1) * 0.5;
+            const rm = (rg.r0 + rg.r1) * 0.5;
+            ctx.fillStyle = jewelColors[(i + ri + 5) % jewelColors.length];
+            ctx.globalAlpha = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a0 + 0.08) * (rg.r0 + 8), cy + Math.sin(a0 + 0.08) * (rg.r0 + 8));
+            ctx.lineTo(cx + Math.cos(am) * (rg.r1 - 6), cy + Math.sin(am) * (rg.r1 - 6));
+            ctx.lineTo(cx + Math.cos(a1 - 0.08) * (rg.r0 + 8), cy + Math.sin(a1 - 0.08) * (rg.r0 + 8));
+            ctx.closePath();
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 3.2;
+            ctx.stroke();
+            // Highlight sparkle near pane center
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+            ctx.beginPath();
+            ctx.arc(cx + Math.cos(am) * rm, cy + Math.sin(am) * rm, (rg.r1 - rg.r0) * 0.14, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      });
+
+      // Central jewel rosette
+      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 46);
+      cg.addColorStop(0, '#ffffff');
+      cg.addColorStop(0.45, '#fde047');
+      cg.addColorStop(1, '#fb7185');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#141923';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.restore();
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: '#d9b15f',
+      emissive: '#78350f',
+      emissiveIntensity: 0.22,
+      metalness: 0.88,
+      roughness: 0.24,
+    });
+    const darkBrassMat = new THREE.MeshStandardMaterial({
+      color: '#6b4f26',
+      metalness: 0.82,
+      roughness: 0.36,
+    });
+
+    // Ornate circular brass bezel & short eyepiece barrel
+    const rimOuter = new THREE.Mesh(new THREE.TorusGeometry(s * 0.88, s * 0.068, 16, 48), brassMat);
+    const rimInner = new THREE.Mesh(new THREE.TorusGeometry(s * 0.80, s * 0.025, 10, 48), darkBrassMat);
+    rimInner.position.z = s * 0.05;
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(s * 0.90, s * 0.88, s * 0.30, 40, 1, true),
+      darkBrassMat
+    );
+    barrel.rotation.x = Math.PI * 0.5;
+    barrel.position.z = -s * 0.14;
+    kGroup.add(rimOuter, rimInner, barrel);
+
+    // Dual counter-rotating stained-glass mandala discs for authentic kaleidoscope depth
+    const frontDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(s * 0.83, 48),
+      new THREE.MeshBasicMaterial({
+        map: makeStainedGlassTex(0),
         transparent: true,
-        opacity: 0.5,
+        opacity: 0.94,
+        side: THREE.DoubleSide,
+      })
+    );
+    frontDisc.position.z = s * 0.02;
+
+    const backDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(s * 0.80, 48),
+      new THREE.MeshBasicMaterial({
+        map: makeStainedGlassTex(0.26),
+        transparent: true,
+        opacity: 0.48,
+        side: THREE.DoubleSide,
+      })
+    );
+    backDisc.position.z = -s * 0.09;
+    kGroup.add(backDisc, frontDisc);
+
+    // Soft colored volumetric light rays shining out FORWARD through the stained-glass lens!
+    const rayColors = ['#fde047', '#38bdf8', '#fb7185', '#2dd4bf', '#c084fc', '#fb923c'];
+    const rayMats = [];
+    const raysGroup = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const coneGeo = new THREE.CylinderGeometry(s * 0.12, s * 0.52, s * 2.1, 16, 1, true);
+      coneGeo.rotateX(Math.PI * 0.5);
+      coneGeo.translate(0, 0, s * 1.08);
+      const rMat = new THREE.MeshBasicMaterial({
+        color: rayColors[i],
+        transparent: true,
+        opacity: 0.11,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        side: THREE.DoubleSide,
       });
-      const ray = new THREE.Mesh(rGeo, rMat);
-      ray.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      ray.position.copy(dir).multiplyScalar(s * 0.65);
-      group.add(ray);
-      rays.push({ ray, rMat, phase: i * 1.37, dir });
+      const ray = new THREE.Mesh(coneGeo, rMat);
+      ray.position.set(Math.cos(a) * s * 0.24, Math.sin(a) * s * 0.24, -s * 0.02);
+      ray.rotation.y = Math.cos(a) * 0.22;
+      ray.rotation.x = -Math.sin(a) * 0.22;
+      raysGroup.add(ray);
+      rayMats.push({ mat: rMat, phase: i * 1.05 });
     }
+    // Wide delicate central beam cone shining through the rosette
+    const mainBeamGeo = new THREE.CylinderGeometry(s * 0.22, s * 0.85, s * 2.2, 24, 1, true);
+    mainBeamGeo.rotateX(Math.PI * 0.5);
+    mainBeamGeo.translate(0, 0, s * 1.1);
+    const mainBeamMat = new THREE.MeshBasicMaterial({
+      color: '#fff7d6',
+      transparent: true,
+      opacity: 0.09,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    raysGroup.add(new THREE.Mesh(mainBeamGeo, mainBeamMat));
+    kGroup.add(raysGroup);
+
+    // Slight proud presentation tilt so both the lens face and projecting rays read clearly from overview
+    kGroup.rotation.set(-0.12, 0.26, 0);
+    group.add(kGroup);
 
     return {
       group,
       update: (t) => {
-        core.rotation.x = t * 0.48;
-        core.rotation.y = t * 0.72;
-        shards.forEach((sh) => {
-          sh.m.rotation.z = t * sh.speed * 1.4;
-          sh.m.scale.setScalar(0.82 + 0.28 * Math.sin(t * 2.8 + sh.a));
-        });
-        rays.forEach((r) => {
-          const pulse = Math.pow(0.5 + 0.5 * Math.sin(t * 3.1 + r.phase), 2.6);
-          r.rMat.opacity = 0.08 + pulse * 0.78;
-          r.ray.scale.y = 0.65 + pulse * 0.85;
+        frontDisc.rotation.z = t * 0.22;
+        backDisc.rotation.z = -t * 0.16;
+        raysGroup.rotation.z = t * 0.12;
+        kGroup.rotation.y = 0.26 + Math.sin(t * 0.38) * 0.18;
+        rayMats.forEach((rm) => {
+          rm.mat.opacity = 0.08 + 0.05 * Math.sin(t * 0.75 + rm.phase);
         });
       },
     };
@@ -253,54 +385,79 @@ export function buildSphereInterior(nodeId, radius = 1.0, accentHex = '#22d3ee')
     };
   }
 
-  // ── 06: Miniature Owl inside Sphere #6 ─────────────────────────────────────
+  // ── 06: Feathered Miniature Owl inside Sphere #6 ──────────────────────────
   if (nodeId === 'owl-subliminal') {
     const owl = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({
       color: '#f1f5f9',
       emissive: '#38bdf8',
-      emissiveIntensity: 0.22,
-      roughness: 0.58,
+      emissiveIntensity: 0.14,
+      roughness: 0.72,
     });
-    const wingMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.65 });
-    const eyeW = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const wingMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.68 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.72 });
+    const eyeW = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
     const eyeI = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
     const eyeP = new THREE.MeshBasicMaterial({ color: '#050811' });
-    const beakM = new THREE.MeshBasicMaterial({ color: '#d97706' });
+    const beakM = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.35, metalness: 0.25 });
 
-    const body = new THREE.Mesh(new THREE.SphereGeometry(s * 0.48, 20, 16), bodyMat);
-    body.scale.set(0.86, 1.15, 0.8);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(s * 0.45, 20, 16), bodyMat);
+    body.scale.set(0.86, 1.15, 0.78);
     body.position.y = -s * 0.14;
     owl.add(body);
 
+    // Scalloped chest feather rows
+    for (let r = 0; r < 4; r++) {
+      const cnt = 5 - Math.abs(r - 1);
+      for (let i = 0; i < cnt; i++) {
+        const ang = (i - (cnt - 1) * 0.5) * 0.34;
+        const f = new THREE.Mesh(new THREE.SphereGeometry(s * 0.13, 10, 8), r % 2 === 0 ? bodyMat : wingMat);
+        f.scale.set(0.95, 1.15, 0.28);
+        f.position.set(Math.sin(ang) * s * 0.34, -s * (0.04 + r * 0.14), Math.cos(ang) * s * 0.34);
+        f.rotation.y = ang;
+        owl.add(f);
+      }
+    }
+
+    // Layered feathered wings
     [-1, 1].forEach((side) => {
-      const w = new THREE.Mesh(new THREE.SphereGeometry(s * 0.32, 14, 12), wingMat);
-      w.scale.set(0.36, 1.18, 0.68);
-      w.position.set(side * s * 0.39, -s * 0.15, -s * 0.04);
-      w.rotation.z = side * 0.18;
-      owl.add(w);
+      const wg = new THREE.Group();
+      wg.position.set(side * s * 0.36, s * 0.08, -s * 0.02);
+      for (let i = 0; i < 4; i++) {
+        const wf = new THREE.Mesh(new THREE.ConeGeometry(s * 0.12, s * (0.48 + i * 0.06), 8), i % 2 === 0 ? darkMat : wingMat);
+        wf.scale.set(0.55, 1, 0.22);
+        wf.position.set(side * s * 0.06, -s * (0.24 + i * 0.06), -s * 0.03 * i);
+        wf.rotation.z = Math.PI + side * (0.14 + i * 0.06);
+        wg.add(wf);
+      }
+      owl.add(wg);
     });
 
     const head = new THREE.Group();
     head.position.set(0, s * 0.42, s * 0.04);
-    const hMesh = new THREE.Mesh(new THREE.SphereGeometry(s * 0.40, 20, 16), bodyMat);
+    const hMesh = new THREE.Mesh(new THREE.SphereGeometry(s * 0.38, 20, 16), wingMat);
     hMesh.scale.set(1.06, 0.9, 0.9);
     head.add(hMesh);
     [-1, 1].forEach((side) => {
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(s * 0.10, s * 0.28, 8), wingMat);
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(s * 0.095, s * 0.30, 8), darkMat);
       tuft.position.set(side * s * 0.26, s * 0.32, 0);
-      tuft.rotation.z = -side * 0.36;
+      tuft.rotation.z = -side * 0.34;
       head.add(tuft);
 
-      const sclera = new THREE.Mesh(new THREE.CircleGeometry(s * 0.14, 18), eyeW);
-      sclera.position.set(side * s * 0.14, s * 0.02, s * 0.34);
-      const iris = new THREE.Mesh(new THREE.CircleGeometry(s * 0.085, 16), eyeI);
-      iris.position.set(side * s * 0.14, s * 0.02, s * 0.348);
-      const pupil = new THREE.Mesh(new THREE.CircleGeometry(s * 0.048, 12), eyeP);
-      pupil.position.set(side * s * 0.14, s * 0.02, s * 0.354);
-      head.add(sclera, iris, pupil);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(s * 0.18, 20), bodyMat);
+      disc.position.set(side * s * 0.14, 0, s * 0.32);
+      const sclera = new THREE.Mesh(new THREE.CircleGeometry(s * 0.13, 18), eyeW);
+      sclera.position.set(side * s * 0.14, s * 0.01, s * 0.335);
+      const iris = new THREE.Mesh(new THREE.CircleGeometry(s * 0.08, 16), eyeI);
+      iris.position.set(side * s * 0.14, s * 0.01, s * 0.343);
+      const pupil = new THREE.Mesh(new THREE.CircleGeometry(s * 0.044, 12), eyeP);
+      pupil.position.set(side * s * 0.14, s * 0.01, s * 0.35);
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(s * 0.028, s * 0.14, 4, 8), darkMat);
+      brow.position.set(side * s * 0.14, s * 0.16, s * 0.345);
+      brow.rotation.z = Math.PI * 0.5 - side * 0.10; // gentle thoughtful V, not angry!
+      head.add(disc, sclera, iris, pupil, brow);
     });
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(s * 0.075, s * 0.18, 8), beakM);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(s * 0.07, s * 0.18, 10), beakM);
     beak.rotation.x = Math.PI * 0.72;
     beak.position.set(0, -s * 0.08, s * 0.39);
     head.add(beak);
@@ -310,60 +467,171 @@ export function buildSphereInterior(nodeId, radius = 1.0, accentHex = '#22d3ee')
     return {
       group,
       update: (t) => {
-        owl.position.y = Math.sin(t * 1.1) * 0.05;
-        head.rotation.y = Math.sin(t * 0.75) * 0.55;
-        head.rotation.z = Math.sin(t * 1.2) * 0.12;
+        owl.position.y = Math.sin(t * 1.1) * 0.04;
+        head.rotation.y = Math.sin(t * 0.75) * 0.48;
+        head.rotation.z = Math.sin(t * 1.2) * 0.09;
       },
     };
   }
 
-  // ── 07: Tipping Asymmetric Balance Scales (Demographic & Group Bias) ───────
+  // ── 07: Classical Sculpted Brass Justice Scale (Demographic & Group Bias) ─
   if (nodeId === 'demographic-bias') {
     const scaleGroup = new THREE.Group();
-    const beamMat = new THREE.MeshStandardMaterial({
-      color: '#99f6e4',
-      emissive: '#0d9488',
-      emissiveIntensity: 0.48,
-      metalness: 0.65,
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: '#e6c875',
+      emissive: '#92620f',
+      emissiveIntensity: 0.26,
+      metalness: 0.88,
+      roughness: 0.24,
+    });
+    const darkBrassMat = new THREE.MeshStandardMaterial({
+      color: '#8f6b29',
+      metalness: 0.84,
+      roughness: 0.34,
+    });
+    const chainMat = new THREE.MeshStandardMaterial({
+      color: '#fde68a',
+      metalness: 0.9,
       roughness: 0.25,
     });
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.055, s * 0.075, s * 1.2, 12), beamMat);
-    post.position.y = -s * 0.24;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.42, s * 0.48, s * 0.10, 18), beamMat);
-    base.position.y = -s * 0.80;
-    scaleGroup.add(post, base);
 
-    const beam = new THREE.Group();
-    beam.position.y = s * 0.34;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(s * 1.48, s * 0.07, s * 0.07), beamMat);
-    beam.add(bar);
+    // Stepped turned pedestal base (LatheGeometry)
+    const basePts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.54, 0.0),
+      new THREE.Vector2(0.54, 0.06),
+      new THREE.Vector2(0.46, 0.10),
+      new THREE.Vector2(0.40, 0.18),
+      new THREE.Vector2(0.24, 0.22),
+      new THREE.Vector2(0.18, 0.30),
+      new THREE.Vector2(0.09, 0.36),
+      new THREE.Vector2(0.075, 0.98),
+      new THREE.Vector2(0.14, 1.06),
+      new THREE.Vector2(0.09, 1.14),
+      new THREE.Vector2(0.065, 1.38),
+      new THREE.Vector2(0.12, 1.48),
+      new THREE.Vector2(0.0, 1.56),
+    ].map((p) => new THREE.Vector2(p.x * s, (p.y - 0.88) * s));
+    const pedestal = new THREE.Mesh(new THREE.LatheGeometry(basePts, 32), brassMat);
+    scaleGroup.add(pedestal);
 
-    const leftPan = new THREE.Mesh(
-      new THREE.SphereGeometry(s * 0.22, 18, 16),
-      new THREE.MeshBasicMaterial({ color: '#fb7185' })
-    );
-    leftPan.position.set(-s * 0.66, -s * 0.34, 0);
-    const rightPan = new THREE.Mesh(
-      new THREE.SphereGeometry(s * 0.22, 18, 16),
-      new THREE.MeshBasicMaterial({ color: '#38bdf8' })
-    );
-    rightPan.position.set(s * 0.66, -s * 0.34, 0);
-
-    [-0.66, 0.66].forEach((ox) => {
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, s * 0.34, 6), beamMat);
-      rod.position.set(ox * s, -s * 0.17, 0);
-      beam.add(rod);
+    // Decorative waist collars & finial sphere
+    [0.14, 0.56].forEach((yy) => {
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(s * 0.105, s * 0.022, 10, 24), darkBrassMat);
+      collar.rotation.x = Math.PI * 0.5;
+      collar.position.y = (yy - 0.34) * s;
+      scaleGroup.add(collar);
     });
-    beam.add(leftPan, rightPan);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(s * 0.08, 16, 14), brassMat);
+    finial.position.y = s * 0.72;
+    scaleGroup.add(finial);
+
+    // Graduated indicator arc behind pivot
+    const arcGeo = new THREE.TorusGeometry(s * 0.34, s * 0.018, 8, 28, Math.PI * 0.52);
+    const arc = new THREE.Mesh(arcGeo, darkBrassMat);
+    arc.position.set(0, s * 0.10, -s * 0.04);
+    arc.rotation.z = Math.PI * 0.24;
+    scaleGroup.add(arc);
+
+    // Pivoting sculpted cross-beam with scrolled ends + pointer needle
+    const beam = new THREE.Group();
+    beam.position.set(0, s * 0.44, 0);
+
+    // Main curved yoke bar
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-s * 0.80, -s * 0.02, 0),
+      new THREE.Vector3(-s * 0.42, s * 0.055, 0),
+      new THREE.Vector3(0, s * 0.09, 0),
+      new THREE.Vector3(s * 0.42, s * 0.055, 0),
+      new THREE.Vector3(s * 0.80, -s * 0.02, 0),
+    ]);
+    const barMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, s * 0.036, 10, false), brassMat);
+    beam.add(barMesh);
+
+    // Central pivot housing & hanging needle pointer
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.085, s * 0.085, s * 0.09, 20), darkBrassMat);
+    hub.rotation.x = Math.PI * 0.5;
+    hub.position.y = s * 0.06;
+    const needle = new THREE.Mesh(new THREE.ConeGeometry(s * 0.022, s * 0.34, 8), chainMat);
+    needle.rotation.x = Math.PI;
+    needle.position.set(0, -s * 0.14, s * 0.02);
+    beam.add(hub, needle);
+
+    // Hanging pan assemblies (kept level via counter-rotation in update()!)
+    const panAssemblies = [];
+    const makePan = (side, weightColor, weightRadius) => {
+      const hookPivot = new THREE.Group();
+      hookPivot.position.set(side * s * 0.80, -s * 0.02, 0);
+
+      // End scroll ring
+      const hook = new THREE.Mesh(new THREE.TorusGeometry(s * 0.055, s * 0.016, 8, 16), darkBrassMat);
+      hookPivot.add(hook);
+
+      // Three delicate suspension chains fanning down to the dished pan rim
+      const panY = -s * 0.58;
+      const panR = s * 0.30;
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + Math.PI * 0.16;
+        const rimPt = new THREE.Vector3(Math.cos(a) * panR * 0.94, panY + s * 0.04, Math.sin(a) * panR * 0.94);
+        const topPt = new THREE.Vector3(0, -s * 0.04, 0);
+        const dist = topPt.distanceTo(rimPt);
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.010, s * 0.010, dist, 6), chainMat);
+        rod.position.copy(topPt).add(rimPt).multiplyScalar(0.5);
+        rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rimPt.clone().sub(topPt).normalize());
+        hookPivot.add(rod);
+      }
+
+      // Dished shallow brass pan bowl (LatheGeometry)
+      const bowlPts = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.22, 0.012),
+        new THREE.Vector2(0.29, 0.06),
+        new THREE.Vector2(0.31, 0.095),
+      ].map((p) => new THREE.Vector2(p.x * s, p.y * s));
+      const bowlMat = new THREE.MeshStandardMaterial({
+        color: '#f3d786',
+        metalness: 0.90,
+        roughness: 0.22,
+        side: THREE.DoubleSide,
+      });
+      const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPts, 28), bowlMat);
+      bowl.position.y = panY - s * 0.05;
+      hookPivot.add(bowl);
+
+      // Contrasting glowing glass weight sphere sitting inside the pan
+      const weight = new THREE.Mesh(
+        new THREE.SphereGeometry(s * weightRadius, 20, 16),
+        new THREE.MeshStandardMaterial({
+          color: weightColor,
+          emissive: weightColor,
+          emissiveIntensity: 0.42,
+          roughness: 0.16,
+          metalness: 0.15,
+        })
+      );
+      weight.position.y = panY + s * (weightRadius - 0.03);
+      hookPivot.add(weight);
+
+      beam.add(hookPivot);
+      panAssemblies.push(hookPivot);
+    };
+
+    makePan(-1, '#fb7185', 0.15); // heavier coral mass (asymmetric bias!)
+    makePan(1, '#38bdf8', 0.105);  // lighter cyan mass
+
     scaleGroup.add(beam);
     group.add(scaleGroup);
 
     return {
       group,
       update: (t) => {
-        scaleGroup.rotation.y = Math.sin(t * 0.45) * 0.45;
-        // Asymmetric tip (leans consistently with subtle wobble!)
-        beam.rotation.z = -0.22 + Math.sin(t * 1.55) * 0.14;
+        scaleGroup.rotation.y = Math.sin(t * 0.40) * 0.52;
+        const tilt = 0.22 + Math.sin(t * 1.15) * 0.08;
+        beam.rotation.z = tilt;
+        // Keep both suspended pans hanging plumb downward by gravity!
+        panAssemblies.forEach((hp) => {
+          hp.rotation.z = -tilt;
+        });
       },
     };
   }

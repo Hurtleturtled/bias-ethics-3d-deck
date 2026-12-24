@@ -13,6 +13,17 @@
   --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-serif: 'Instrument Serif', Georgia, serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --ui-accent: #22d3ee;
+  --heading-font: 'Shantell Sans';
+  --body-font: 'Space Grotesk';
+  --mono-font: 'JetBrains Mono';
+  --ink-font: 'Shantell Sans';
+  --heading-scale: 1;
+  --body-scale: 1;
+  --label-scale: 1;
+  --glass-blur: 28px;
+  --glass-alpha: 0.84;
+  --glass-depth: 1;
 }
 
 *, *::before, *::after {
@@ -27,7 +38,8 @@ html, body {
   overflow: hidden;
   background: radial-gradient(circle at 50% 42%, #0a1b34 0%, #050d1c 56%, #030710 100%);
   color: var(--text-main);
-  font-family: var(--font-sans);
+  font-family: var(--body-font), var(--font-sans);
+  font-size: calc(16px * var(--body-scale));
   -webkit-font-smoothing: antialiased;
 }
 
@@ -1752,7 +1764,31 @@ body.hud-hidden .library-drawer {
 
 /* Give perched 3D owl crisp headroom below the top glass header on Node 06 */
 .holo-panel.owl-active {
-  top: 108px;
+  top: 132px;
+}
+
+.point-card.has-source {
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.2s ease, transform 0.18s ease, background 0.2s ease;
+}
+
+.point-card.has-source:hover {
+  border-color: color-mix(in srgb, var(--node-color) 65%, transparent);
+  background: color-mix(in srgb, var(--node-color) 10%, rgba(10, 26, 48, 0.72));
+  transform: translateY(-1px);
+}
+
+.point-card .pc-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-family: var(--mono-font), var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--node-color) 86%, #ffffff 14%);
+  opacity: 0.85;
 }
 
 /* ── Lifted Verbatim Quotes & Handwriting Ink Accents (Node 06) ── */
@@ -2014,4 +2050,117 @@ body.hud-hidden .library-drawer {
   border-bottom: 2px solid #be123c;
 }
 
+/* ── Live Shell Studio Overrides (Typography, Glass, Palette & VFX Toggles) ── */
+.brand-eyebrow-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
 
+.brand-eyebrow {
+  font-family: var(--mono-font), var(--font-mono) !important;
+  color: color-mix(in srgb, var(--ui-accent) 88%, #ffffff 12%) !important;
+}
+
+.mono-tag,
+.chip-key,
+.sl-num,
+.dock-btn .dock-dot {
+  font-family: var(--mono-font), var(--font-mono);
+}
+
+#btn-settings.active {
+  border-color: color-mix(in srgb, var(--ui-accent) 70%, transparent);
+  background: color-mix(in srgb, var(--ui-accent) 22%, rgba(8, 22, 42, 0.85));
+  color: #f0f9ff;
+}
+
+.glass-bar,
+.holo-panel,
+.spatial-dock,
+.settings-studio {
+  backdrop-filter: blur(var(--glass-blur)) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(165%) !important;
+}
+
+.holo-panel {
+  background:
+    radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--node-color) 18%, transparent), transparent 46%),
+    linear-gradient(
+      155deg,
+      rgba(20, 44, 78, calc(var(--glass-alpha) * 0.92)) 0%,
+      rgba(7, 20, 42, calc(var(--glass-alpha) * 1.04)) 44%,
+      rgba(3, 11, 24, calc(var(--glass-alpha) * 1.04)) 100%
+    ) !important;
+  box-shadow:
+    0 calc(2px * var(--glass-depth)) 0 rgba(186, 230, 253, calc(0.14 * var(--glass-depth))),
+    0 calc(6px * var(--glass-depth)) 0 rgba(4, 13, 30, 0.54),
+    calc(-3px * var(--glass-depth)) 0 0 rgba(125, 211, 252, 0.06),
+    0 28px 80px rgba(0, 0, 0, 0.58),
+    0 0 46px color-mix(in srgb, var(--node-color) 15%, transparent),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.14),
+    inset 0 -10px 22px rgba(2, 10, 26, 0.52),
+    inset 0 0 28px color-mix(in srgb, var(--node-color) 6%, transparent) !important;
+}
+
+.panel-header h2,
+.wax-crayon {
+  font-family: var(--heading-font), 'Liberation Serif', 'Bitstream Charter', serif !important;
+  font-size: calc(clamp(23px, 2.35vw, 31px) * var(--heading-scale)) !important;
+}
+
+.ql-ink-tag {
+  font-family: var(--ink-font), 'Patrick Hand', 'Comic Neue', cursive !important;
+}
+
+.panel-subtitle,
+.point-card p,
+.point-card h4,
+.pdf-stage-note,
+.quote-lift-card .ql-text,
+.speaker-notes p,
+.spatial-label .sl-title,
+.dock-btn {
+  font-family: var(--body-font), var(--font-sans) !important;
+}
+
+.spatial-label .sl-title {
+  font-size: calc(12.5px * var(--label-scale)) !important;
+}
+
+.spatial-label .sl-num {
+  width: calc(24px * var(--label-scale));
+  height: calc(24px * var(--label-scale));
+  font-size: calc(11px * var(--label-scale));
+}
+
+.panel-subtitle {
+  font-size: calc(12.8px * var(--body-scale)) !important;
+}
+
+.thesis-callout blockquote {
+  font-size: calc(21px * var(--body-scale)) !important;
+}
+
+.point-card p {
+  font-size: calc(12.5px * var(--body-scale)) !important;
+}
+
+.speaker-notes p {
+  font-size: calc(12px * var(--body-scale)) !important;
+}
+
+body.crayon-off .panel-header h2,
+body.crayon-off .wax-crayon,
+body.crayon-off .ql-ink-tag {
+  filter: none !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+body.ca-off .ca-text::before,
+body.ca-off .ca-text::after {
+  display: none !important;
+}

@@ -1,0 +1,433 @@
+/* ── Lecture 01 Title Slide: Isometric Spy vs. Spy Diorama over Calm Night Sky ── */
+
+.night-sky-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* On the intro title slide, soften top HUD to keep upper third clean & uncluttered */
+body.spy-intro-active #hud-header {
+  background: transparent !important;
+  border: none !important;
+  border-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  pointer-events: none;
+  padding-top: 12px;
+}
+
+body.spy-intro-active #hud-header .brand-cluster,
+body.spy-intro-active #hud-header #btn-overview,
+body.spy-intro-active #hud-header #btn-library,
+body.spy-intro-active #hud-header #btn-notes,
+body.spy-intro-active #hud-header #btn-bloom,
+body.spy-intro-active #hud-header #btn-hide-hud,
+body.spy-intro-active #hud-header #btn-fullscreen {
+  display: none;
+}
+
+body.spy-intro-active #hud-header .hud-actions {
+  margin-left: auto;
+  pointer-events: auto;
+  opacity: 0.24;
+  transition: opacity 0.28s ease;
+}
+
+body.spy-intro-active #hud-header .hud-actions:hover,
+body.spy-intro-active #hud-header .hud-actions:focus-within {
+  opacity: 1;
+}
+
+body.spy-intro-active .optical-vignette {
+  opacity: 0.22;
+}
+
+/* Root full-viewport stage for Spy vs. Spy diorama & SVG overlays */
+.spy-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  user-select: none;
+  pointer-events: none;
+}
+
+.spy-stage[hidden] {
+  display: none !important;
+}
+
+.spy-webgl-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Upper-third clean course title overlay — zero boxy cards or clutter */
+.spy-title-overlay {
+  position: absolute;
+  top: clamp(24px, 5.2vh, 52px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(960px, calc(100vw - 280px));
+  text-align: center;
+  z-index: 22;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.spy-title-overlay.hidden-title {
+  opacity: 0;
+  transform: translate(-50%, -14px);
+}
+
+.spy-course-title {
+  margin: 0;
+  font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(22px, 2.95vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  white-space: nowrap;
+  color: #f3f6fc;
+  text-shadow:
+    0 2px 24px rgba(5, 9, 18, 0.72),
+    0 0 42px rgba(120, 165, 224, 0.14);
+}
+
+.spy-course-subtitle {
+  margin: 10px 0 0;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(13px, 1.35vw, 18px);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: rgba(203, 218, 240, 0.76);
+  min-height: 0;
+}
+
+.spy-course-subtitle:empty {
+  display: none;
+}
+
+/* Subtle ephemeral environment badge (tiny fade-in on transition only) */
+.spy-theme-toast {
+  position: absolute;
+  top: clamp(78px, 12vh, 106px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(210, 224, 245, 0.65);
+  opacity: 0;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+  z-index: 21;
+  pointer-events: none;
+}
+
+.spy-theme-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Screen-space SVG/HTML overlay for pure-icon thought bubbles + ground-truth pips + score badges */
+.spy-bubbles-layer,
+.spy-badges-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 18;
+}
+
+.spy-badges-layer {
+  z-index: 20;
+}
+
+/* Puffy comic cloud thought bubble */
+.spy-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 66px;
+  height: 54px;
+  transform: translate(-50%, -100%);
+  transform-origin: 50% 90%;
+  filter: drop-shadow(0 5px 10px rgba(4, 8, 16, 0.42));
+  transition: opacity 0.16s ease;
+  will-change: transform, opacity;
+}
+
+.spy-bubble.nested {
+  width: 82px;
+  height: 60px;
+}
+
+.spy-bubble.pop-in {
+  animation: spyBubblePop 0.24s cubic-bezier(0.22, 1.32, 0.36, 1) forwards;
+}
+
+@keyframes spyBubblePop {
+  0% { scale: 0.35; opacity: 0; }
+  100% { scale: 1; opacity: 1; }
+}
+
+/* Wordless floating +1 / +3 badges */
+.spy-score-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+  will-change: transform, opacity;
+  white-space: nowrap;
+}
+
+.spy-score-badge.noir {
+  background: linear-gradient(135deg, rgba(16, 26, 42, 0.94), rgba(14, 116, 144, 0.92));
+  border: 1.5px solid rgba(103, 232, 249, 0.85);
+}
+
+.spy-score-badge.blanc {
+  background: linear-gradient(135deg, rgba(64, 34, 24, 0.94), rgba(217, 119, 6, 0.92));
+  border: 1.5px solid rgba(253, 186, 116, 0.88);
+}
+
+.spy-score-badge.victory {
+  font-size: 25px;
+  padding: 4px 14px;
+  background: linear-gradient(135deg, rgba(161, 98, 7, 0.96), rgba(250, 204, 21, 0.96));
+  border: 2px solid #fef9c3;
+  color: #1f1606;
+  text-shadow: none;
+}
+
+/* Epistemic debug SVG lines layer (toggled via D key) */
+.spy-debug-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 15;
+  pointer-events: none;
+}
+
+/* Minimal bottom-center scoreboard pill */
+.spy-scoreboard {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: rgba(11, 16, 27, 0.78);
+  border: 1px solid rgba(203, 218, 242, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  z-index: 25;
+  pointer-events: none;
+}
+
+.spy-sb-side {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.spy-sb-icon {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.spy-sb-score {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 18px;
+  text-align: center;
+  color: #f4f7fc;
+  font-variant-numeric: tabular-nums;
+}
+
+.spy-sb-pips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 12px;
+}
+
+.spy-sb-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(203, 218, 242, 0.16);
+  transition: transform 0.25s ease, background 0.25s ease;
+}
+
+.spy-sb-pip.won.noir {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+  transform: scale(1.15);
+}
+
+.spy-sb-pip.won.blanc {
+  background: #fb923c;
+  box-shadow: 0 0 8px rgba(251, 146, 60, 0.75);
+  transform: scale(1.15);
+}
+
+.spy-sb-divider {
+  width: 1px;
+  height: 18px;
+  background: rgba(203, 218, 242, 0.18);
+}
+
+.spy-sb-timer {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: rgba(226, 236, 250, 0.92);
+  font-variant-numeric: tabular-nums;
+  min-width: 48px;
+  text-align: center;
+}
+
+.spy-sb-timer.sudden-death {
+  color: #fb7185;
+  animation: spyPulseTimer 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes spyPulseTimer {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+/* Hidden presenter control pill — invisible until hovering near bottom-right corner */
+.spy-presenter-hotzone {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 390px;
+  height: 82px;
+  z-index: 26;
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 16px 18px;
+}
+
+.spy-presenter-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  background: rgba(10, 15, 26, 0.80);
+  border: 1px solid rgba(203, 218, 242, 0.18);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.spy-presenter-hotzone:hover .spy-presenter-pill,
+.spy-presenter-pill:focus-within {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.spy-key-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(203, 218, 242, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(226, 236, 250, 0.85);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.spy-key-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+}
+
+.spy-key-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+.spy-key-btn kbd {
+  font-family: inherit;
+  font-size: 9px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* ── Lightweight Module Card Overlay for Lectures 03–05 Stub Solar Systems ── */
+.stub-module-card {
+  position: fixed;
+  right: 22px;
+  top: 90px;
+  width: min(400px, calc(100vw - 44px));
+  z-index: 25;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(16, 36, 66, 0.86) 0%, rgba(5, 14, 29, 0.90) 100%);
+  border: 1.5px solid rgba(204, 234, 255, 0.28);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.56);
+}
+
+.stub-module-card[hidden] {
+  display: none !important;
+}
+
+.stub-module-card h3 {
+  margin: 4px 0 8px;
+  font-family: Georgia, serif;
+  font-size: 22px;
+  color: #f4f9ff;
+}
+
+.stub-module-card p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: rgba(214, 232, 248, 0.86);
+}

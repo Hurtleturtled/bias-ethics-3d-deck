@@ -4,11 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bias in AI Ethics &amp; the Ethics of Bias in AI — 3D Spatial Lecture</title>
-  <meta name="description" content="Interactive Three.js spatial lecture presentation for Trust in AI: Robustness, Bias and Ethics (Day 1, 9:45–11:00 AM)." />
+  <meta name="description" content="Interactive Three.js spatial lecture presentation for Trust in AI: Robustness, Bias and Ethics." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2322d3ee'/%3E%3Cstop offset='.55' stop-color='%23fbbf24'/%3E%3Cstop offset='1' stop-color='%23fb7185'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%23050d1c'/%3E%3Cpolygon points='16,6 26,16 16,26 6,16' fill='url(%23g)'/%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Shantell+Sans:ital,wght@0,500;0,600;0,700;1,600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
   <!-- Inline SVG filter & noise mask for rough wax-crayon handwritten headings & ink callouts -->
@@ -16,7 +13,7 @@
     <defs>
       <filter id="wax-crayon-edge" x="-8%" y="-14%" width="116%" height="128%" color-interpolation-filters="sRGB">
         <feTurbulence type="fractalNoise" baseFrequency="0.045 0.08" numOctaves="3" seed="11" result="edgeNoise" />
-        <feDisplacementMap in="SourceGraphic" in2="edgeNoise" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="displaced" />
+        <feDisplacementMap id="wax-crayon-displace" in="SourceGraphic" in2="edgeNoise" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="displaced" />
         <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="2" seed="29" result="grainNoise" />
         <feColorMatrix in="grainNoise" type="matrix"
           values="0 0 0 0 1
@@ -47,12 +44,21 @@
         <span class="prism-dot"></span>
       </div>
       <div class="brand-copy">
-        <span class="brand-eyebrow">TRUST IN AI · DAY 1 · 9:45–11:00 AM</span>
+        <div class="brand-eyebrow-row">
+          <span class="brand-eyebrow">TRUST IN AI</span>
+          <span id="version-badge" class="version-chip" title="V3 — Course Hub &amp; Physics Banners">V3</span>
+        </div>
         <h1 class="brand-title">Bias in AI Ethics &amp; the Ethics of Bias in AI</h1>
       </div>
     </div>
 
     <div class="hud-actions">
+      <button id="btn-lectures" class="hud-chip" type="button" title="Open Chained Lecture Banners Menu (G)">
+        <span class="chip-key">G</span> Lectures
+      </button>
+      <button id="btn-settings" class="hud-chip" type="button" title="Open Settings Studio &amp; Version Switcher (S)">
+        <span class="chip-key">S</span> Settings
+      </button>
       <button id="btn-overview" class="hud-chip" type="button" title="Return to 3D graph overview (O or Esc)">
         <span class="chip-key">O</span> Overview
       </button>
@@ -114,7 +120,7 @@
       <button id="tab-pdf-btn" class="tab-btn" role="tab" data-tab="pdf" type="button" hidden>
         Owl PDF <span class="tab-count">6p</span>
       </button>
-      <button class="tab-btn" role="tab" data-tab="media" type="button">Media &amp; Reel</button>
+      <button id="tab-media-btn" class="tab-btn" role="tab" data-tab="media" type="button" hidden>Media &amp; Reel</button>
       <button class="tab-btn" role="tab" data-tab="papers" type="button">
         Paper Deck <span id="panel-paper-count" class="tab-count">3</span>
       </button>
@@ -239,7 +245,7 @@
     </div>
     <div class="library-filters" id="library-filters">
       <button class="filter-chip active" data-filter="all" type="button">All</button>
-      <button class="filter-chip" data-filter="expertise" type="button">Half I · Expertise</button>
+      <button class="filter-chip" data-filter="expertise" type="button">Part I · Expertise</button>
       <button class="filter-chip" data-filter="entrenched" type="button">Owls / Debiasing</button>
       <button class="filter-chip" data-filter="antimale" type="button">Demographic Bias</button>
       <button class="filter-chip" data-filter="reason" type="button">Pure Reason</button>

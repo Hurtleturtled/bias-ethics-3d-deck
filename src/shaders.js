@@ -222,6 +222,7 @@ export function createFresnelShellMaterial(hexColor) {
       uColor: { value: new THREE.Color(hexColor) },
       uTime: { value: 0 },
       uIntensity: { value: 1.0 },
+      uShimmer: { value: 0.12 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormalWorld;
@@ -237,19 +238,22 @@ export function createFresnelShellMaterial(hexColor) {
       uniform vec3 uColor;
       uniform float uTime;
       uniform float uIntensity;
+      uniform float uShimmer;
       varying vec3 vNormalWorld;
       varying vec3 vViewDir;
       void main() {
         float ndv = clamp(dot(vNormalWorld, vViewDir), 0.0, 1.0);
         float rim = pow(1.0 - ndv, 2.8);
         float rimTight = pow(1.0 - ndv, 5.2);
-        // Subtle chromatic dispersion across the grazing rim
-        vec3 warmShift = vec3(1.0, 0.56, 0.34);
-        vec3 coolShift = vec3(0.20, 0.88, 1.0);
-        float wave = 0.5 + 0.5 * sin(uTime * 1.1 + vNormalWorld.y * 5.0 + vNormalWorld.x * 3.0);
-        vec3 tint = mix(uColor, mix(coolShift, warmShift, wave), rimTight * 0.65);
-        float alpha = (rim * 0.52 + rimTight * 0.55) * uIntensity;
-        gl_FragColor = vec4(tint * (0.95 + rimTight * 0.6), alpha);
+        // Very calm chromatic sheen across grazing rim, scaled by uShimmer
+        vec3 warmShift = vec3(1.0, 0.58, 0.36);
+        vec3 coolShift = vec3(0.24, 0.86, 1.0);
+        float wave = 0.5 + 0.5 * sin(uTime * 0.45 + vNormalWorld.y * 3.0 + vNormalWorld.x * 2.0);
+        float shimmerMix = mix(0.5, wave, clamp(uShimmer, 0.0, 1.0));
+        vec3 tint = mix(uColor, mix(coolShift, warmShift, shimmerMix), rimTight * (0.28 + 0.42 * uShimmer));
+        float pulse = 1.0 + (sin(uTime * 0.7) * 0.04 * clamp(uShimmer, 0.0, 1.0));
+        float alpha = (rim * 0.46 + rimTight * 0.42) * uIntensity * pulse;
+        gl_FragColor = vec4(tint * (0.92 + rimTight * 0.32), alpha);
       }
     `,
     transparent: true,
