@@ -5,7 +5,7 @@
   inset: 0;
   width: 100vw;
   height: 100vh;
-  z-index: 1;
+  z-index: 0;
   pointer-events: none;
 }
 
@@ -32,9 +32,12 @@ body.spy-intro-active #hud-header #btn-fullscreen {
 }
 
 body.spy-intro-active #hud-header .hud-actions {
-  margin-left: auto;
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  margin-left: 0;
   pointer-events: auto;
-  opacity: 0.24;
+  opacity: 0.28;
   transition: opacity 0.28s ease;
 }
 
@@ -73,10 +76,10 @@ body.spy-intro-active .optical-vignette {
 /* Upper-third clean course title overlay — zero boxy cards or clutter */
 .spy-title-overlay {
   position: absolute;
-  top: clamp(24px, 5.2vh, 52px);
+  top: clamp(18px, 3.8vh, 42px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(960px, calc(100vw - 280px));
+  width: min(1080px, calc(100vw - 220px));
   text-align: center;
   z-index: 22;
   pointer-events: none;
@@ -90,16 +93,16 @@ body.spy-intro-active .optical-vignette {
 
 .spy-course-title {
   margin: 0;
-  font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: clamp(22px, 2.95vw, 44px);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.08;
+  font-family: 'Chakra Petch', 'Liberation Sans', sans-serif;
+  font-size: clamp(28px, 3.55vw, 54px);
+  font-weight: 700;
+  letter-spacing: 0.012em;
+  line-height: 1.05;
   white-space: nowrap;
-  color: #f3f6fc;
+  color: #f4f7fd;
   text-shadow:
-    0 2px 24px rgba(5, 9, 18, 0.72),
-    0 0 42px rgba(120, 165, 224, 0.14);
+    0 2px 20px rgba(4, 8, 18, 0.85),
+    0 0 36px rgba(130, 175, 232, 0.16);
 }
 
 .spy-course-subtitle {
@@ -119,7 +122,7 @@ body.spy-intro-active .optical-vignette {
 /* Subtle ephemeral environment badge (tiny fade-in on transition only) */
 .spy-theme-toast {
   position: absolute;
-  top: clamp(78px, 12vh, 106px);
+  top: clamp(74px, 11.4vh, 102px);
   left: 50%;
   transform: translateX(-50%) translateY(-4px);
   font-family: 'JetBrains Mono', monospace;
@@ -333,7 +336,7 @@ body.spy-intro-active .optical-vignette {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 390px;
+  width: 470px;
   height: 82px;
   z-index: 26;
   pointer-events: auto;
