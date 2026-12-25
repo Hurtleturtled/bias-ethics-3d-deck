@@ -103,8 +103,14 @@ export class SolarSystemSceneAAA {
     this.canvas = canvas;
     this.labelsContainer = labelsContainer;
     this.store = store;
-    this.nodesData = LECTURE_NODES.map((n) => ({ ...n }));
-    this.edgesData = GRAPH_EDGES;
+    const bundle = callbacks.bundle || null;
+    this.nodesData = (bundle?.nodes || LECTURE_NODES).map((n) => ({ ...n }));
+    this.edgesData = bundle?.edges || GRAPH_EDGES;
+    this.paperDecks = bundle?.paperDecks || PAPER_DECKS;
+    this.partLabels = bundle?.partLabels || [
+      { side: 'left', text: 'PART I · EXPERTISE, BIAS & CREATIVITY' },
+      { side: 'right', text: 'PART II · AI BIAS & PURE REASON' },
+    ];
     this.onSelectNode = callbacks.onSelectNode || (() => {});
     this.onHoverNode = callbacks.onHoverNode || (() => {});
     this.onPaperClick = callbacks.onPaperClick || (() => {});
@@ -656,9 +662,12 @@ export class SolarSystemSceneAAA {
   }
 
   buildEdges() {
-    this.edgesData.forEach(([aIdx, bIdx], i) => {
+    this.edgesData.forEach(([aRef, bRef], i) => {
+      const aIdx = typeof aRef === 'number' ? aRef : this.nodeEntries.findIndex((e) => e.data.id === aRef);
+      const bIdx = typeof bRef === 'number' ? bRef : this.nodeEntries.findIndex((e) => e.data.id === bRef);
       const a = this.nodeEntries[aIdx];
       const b = this.nodeEntries[bIdx];
+      if (!a || !b) return;
       const isBridge = a.data.half !== b.data.half;
       const mat = createEdgeFilamentMaterial(a.data.color, b.data.color, i * 0.17);
       const curve = this.makeEdgeCurve(a.group.position, b.group.position, isBridge);
@@ -695,10 +704,10 @@ export class SolarSystemSceneAAA {
     const pal = this.store.getResolvedPalette();
     const s = this.store.get();
 
-    const headers = [
-      { side: 'left', text: 'PART I · EXPERTISE, BIAS & CREATIVITY', color: pal.warmLight },
-      { side: 'right', text: 'PART II · AI BIAS & PURE REASON', color: pal.coolLight },
-    ];
+    const headers = this.partLabels.map((h) => ({
+      ...h,
+      color: h.side === 'left' ? pal.warmLight : pal.coolLight,
+    }));
     this.halfBadges = headers.map((h) => {
       const el = document.createElement('div');
       el.className = `half-badge ${h.side}`;
@@ -737,8 +746,9 @@ export class SolarSystemSceneAAA {
   buildPaperAsset() {
     const anchorMap = new Map(this.nodeEntries.map((e) => [e.data.id, e]));
     this.paperAsset = new ModularPaperDeck3D(this.scene, anchorMap, () => this.store.get());
-    if (PAPER_DECKS['owl-subliminal']) {
-      this.paperAsset.preloadDeck(PAPER_DECKS['owl-subliminal']);
+    const preloadKey = this.paperDecks['owl-subliminal'] ? 'owl-subliminal' : Object.keys(this.paperDecks)[0];
+    if (preloadKey && this.paperDecks[preloadKey]) {
+      this.paperAsset.preloadDeck(this.paperDecks[preloadKey]);
     }
   }
 
@@ -842,7 +852,7 @@ export class SolarSystemSceneAAA {
     entry.pulseProgress = 0;
 
     const s = this.store.get();
-    const deck = PAPER_DECKS[entry.data.id] || null;
+    const deck = this.paperDecks[entry.data.id] || null;
     if (this.paperAsset) {
       if (deck) this.paperAsset.showDeck(entry.data.id, deck, 0);
       else this.paperAsset.hide();
@@ -930,7 +940,7 @@ export class SolarSystemSceneAAA {
     this.scene.fog.color.set(pal.fog);
 
     this.bloomPass.strength =
-      this.activeIndex >= 0 && PAPER_DECKS[this.nodeEntries[this.activeIndex]?.data.id]
+      this.activeIndex >= 0 && this.paperDecks[this.nodeEntries[this.activeIndex]?.data.id]
         ? Math.min(state.bloomStrength, 0.10)
         : state.bloomStrength;
     this.bloomPass.radius = state.bloomRadius;
@@ -978,7 +988,7 @@ export class SolarSystemSceneAAA {
     });
 
     // Moons & Comets (hide when a paper deck is open so nothing ever passes in front of a paper!)
-    const hasActiveDeck = this.activeIndex >= 0 && !!PAPER_DECKS[this.nodeEntries[this.activeIndex]?.data.id];
+    const hasActiveDeck = this.activeIndex >= 0 && !!this.paperDecks[this.nodeEntries[this.activeIndex]?.data.id];
     this.moons.forEach((m) => {
       m.pivot.visible = state.moonsEnabled !== false && !hasActiveDeck;
       m.mat.opacity = state.moonOpacity ?? 0.72;
@@ -1162,17 +1172,18 @@ export class SolarSystemSceneAAA {
       entry.currentScale += (entry.targetScale - entry.currentScale) * 0.09;
       entry.group.scale.setScalar(entry.currentScale);
 
+      const hasDeckActive = isSelected && !!(this.paperAsset && this.paperAsset.visible);
       entry.shellMat.uniforms.uTime.value = t;
       entry.shellMat.uniforms.uIntensity.value =
-        (isSelected ? 1.38 : isHovered ? 1.24 : this.activeIndex >= 0 ? 0.42 : 0.90) * atmoInt;
-      entry.coreMat.emissiveIntensity = isSelected ? 0.62 : isHovered ? 0.54 : this.activeIndex >= 0 ? 0.24 : entry.data.isAnchor ? 0.50 : 0.38;
+        (hasDeckActive ? 0.36 : isSelected ? 1.38 : isHovered ? 1.24 : this.activeIndex >= 0 ? 0.42 : 0.90) * atmoInt;
+      entry.coreMat.emissiveIntensity = hasDeckActive ? 0.30 : isSelected ? 0.62 : isHovered ? 0.54 : this.activeIndex >= 0 ? 0.24 : entry.data.isAnchor ? 0.50 : 0.38;
 
       entry.rings.forEach((ring, ri) => {
         ring.mesh.rotation.z = t * ring.speed * spinSpeed * (isSelected ? 1.5 : 1.0) + entry.phase * ri;
-        ring.mat.opacity = isSelected ? ring.baseOpacity * 1.35 : isHovered ? ring.baseOpacity * 1.2 : this.activeIndex >= 0 ? ring.baseOpacity * 0.3 : ring.baseOpacity;
+        ring.mat.opacity = hasDeckActive ? ring.baseOpacity * 0.16 : isSelected ? ring.baseOpacity * 1.35 : isHovered ? ring.baseOpacity * 1.2 : this.activeIndex >= 0 ? ring.baseOpacity * 0.3 : ring.baseOpacity;
       });
 
-      if (entry.pulseProgress < 1) {
+      if (entry.pulseProgress < 1 && !hasDeckActive) {
         entry.pulseProgress = Math.min(1, entry.pulseProgress + 0.022);
         entry.pulseMesh.scale.setScalar(1 + entry.pulseProgress * 1.9);
         entry.pulseMesh.quaternion.copy(this.camera.quaternion);

@@ -21,10 +21,25 @@ export class PresentationUI {
     this.mitigationSelected = 'prompt';
     this.demoSwapCase = 'gama';
 
+    this.nodes = LECTURE_NODES;
+    this.notes = PRESENTER_NOTES;
+    this.decks = PAPER_DECKS;
+    this.getSources = getAllSources;
+
     this.cacheDom();
     this.buildDock();
     this.renderLibrary('all');
     this.bindEvents();
+  }
+
+  setLectureBundle(bundle) {
+    this.nodes = bundle?.nodes || LECTURE_NODES;
+    this.notes = bundle?.notes || PRESENTER_NOTES;
+    this.decks = bundle?.paperDecks || PAPER_DECKS;
+    this.getSources = bundle?.getSources || getAllSources;
+    this.currentIndex = -1;
+    this.buildDock();
+    this.renderLibrary('all');
   }
 
   cacheDom() {
@@ -89,7 +104,7 @@ export class PresentationUI {
     this.dockNodes.innerHTML = '';
     this.dockButtons = [];
 
-    LECTURE_NODES.forEach((node, idx) => {
+    this.nodes.forEach((node, idx) => {
       // Visual split divider between Half I (warm) and Half II (cool) right inside the bottom dock!
       if (idx === 4) {
         const sep = document.createElement('span');
@@ -108,7 +123,7 @@ export class PresentationUI {
       this.dockButtons.push(btn);
     });
 
-    this.libraryCount.textContent = String(getAllSources().length);
+    this.libraryCount.textContent = String(this.getSources().length);
   }
 
   bindEvents() {
@@ -213,7 +228,7 @@ export class PresentationUI {
   }
 
   openNode(idx, flyCamera = false) {
-    const node = LECTURE_NODES[idx];
+    const node = this.nodes[idx];
     if (!node) return;
 
     this.stopReelPreview();
@@ -238,7 +253,7 @@ export class PresentationUI {
     this.dockButtons.forEach((b, i) => b.classList.toggle('active', i === idx));
     this.dockProgressFill.style.width = `${node.progress * 100}%`;
 
-    this.panelIndex.textContent = `${node.number} / ${String(LECTURE_NODES.length).padStart(2, '0')}`;
+    this.panelIndex.textContent = `${node.number} / ${String(this.nodes.length).padStart(2, '0')}`;
     this.panelTime.textContent = node.duration;
     this.panelStrand.textContent = node.strand;
 
@@ -301,8 +316,8 @@ export class PresentationUI {
       });
     });
 
-    // Modular 3D paper/excerpt deck for ANY node registered in PAPER_DECKS
-    const deck = PAPER_DECKS[node.id] || null;
+    // Modular 3D paper/excerpt deck for ANY node registered in this.decks
+    const deck = this.decks[node.id] || null;
     this.currentDeck = deck;
     this.currentDeckPageIdx = 0;
     if (deck) {
@@ -335,10 +350,10 @@ export class PresentationUI {
     }
     this.mediaPoster.src = node.media?.poster || '';
     this.mediaPoster.alt = node.media?.title || '';
-    this.reelTitle.textContent = node.media.title;
-    this.reelDesc.textContent = node.media.desc;
-    this.reelDuration.textContent = node.media.duration;
-    this.mediaNote.innerHTML = this.formatInline(node.media.note);
+    this.reelTitle.textContent = node.media?.title || '';
+    this.reelDesc.textContent = node.media?.desc || '';
+    this.reelDuration.textContent = node.media?.duration || '';
+    this.mediaNote.innerHTML = this.formatInline(node.media?.note || '');
 
     const customUrl = this.localVideoUrls.get(node.id);
     if (customUrl) {
@@ -366,12 +381,12 @@ export class PresentationUI {
       this.tabLabBtn.hidden = true;
     }
 
-    this.speakerNotesText.innerHTML = this.formatInline(PRESENTER_NOTES[node.id] || '');
+    this.speakerNotesText.innerHTML = this.formatInline(this.notes[node.id] || '');
     this.speakerNotes.hidden = !this.notesVisible;
-    const nextNode = LECTURE_NODES[(idx + 1) % LECTURE_NODES.length];
+    const nextNode = this.nodes[(idx + 1) % this.nodes.length];
     this.panelNextHint.textContent =
-      idx === LECTURE_NODES.length - 1
-        ? 'Loop → Part I: Expertise'
+      idx === this.nodes.length - 1
+        ? `Loop → Part I: ${this.nodes[0]?.shortLabel || 'Start'}`
         : `Next: ${nextNode.shortLabel}`;
 
     this.switchTab(node.defaultTab || 'brief');
@@ -391,10 +406,10 @@ export class PresentationUI {
 
   stepNode(delta) {
     if (this.currentIndex < 0) {
-      this.openNode(delta > 0 ? 0 : LECTURE_NODES.length - 1, true);
+      this.openNode(delta > 0 ? 0 : this.nodes.length - 1, true);
       return;
     }
-    const next = (this.currentIndex + delta + LECTURE_NODES.length) % LECTURE_NODES.length;
+    const next = (this.currentIndex + delta + this.nodes.length) % this.nodes.length;
     this.openNode(next, true);
   }
 
@@ -402,7 +417,7 @@ export class PresentationUI {
     if (tabId === 'lab' && this.tabLabBtn.hidden) tabId = 'brief';
     if (tabId === 'pdf' && this.tabPdfBtn.hidden) tabId = 'brief';
     if (tabId === 'pdf' && this.currentDeck && this.scene?.paperAsset && this.currentIndex >= 0) {
-      const node = LECTURE_NODES[this.currentIndex];
+      const node = this.nodes[this.currentIndex];
       if (node && this.scene.paperAsset.activeDeck !== this.currentDeck) {
         this.scene.paperAsset.showDeck(node.id, this.currentDeck, this.currentDeckPageIdx);
       }
@@ -568,7 +583,7 @@ export class PresentationUI {
   handleLocalVideo(e) {
     const file = e.target.files?.[0];
     if (!file || this.currentIndex < 0) return;
-    const node = LECTURE_NODES[this.currentIndex];
+    const node = this.nodes[this.currentIndex];
     const url = URL.createObjectURL(file);
     this.localVideoUrls.set(node.id, url);
     this.stopReelPreview();
@@ -585,6 +600,164 @@ export class PresentationUI {
     else if (type === 'asymmetry-lens') this.renderAsymmetryLens();
     else if (type === 'demographic-compare') this.renderDemographicCompare();
     else if (type === 'mitigation-check') this.renderMitigationCheck();
+    else if (type === 'assistant-axis-lab') this.renderAssistantAxisLab();
+    else if (type === 'empathy-compassion-plot') this.renderEmpathyPlot();
+    else if (type === 'sycobench-plot') this.renderSycoBenchPlot();
+  }
+
+  renderAssistantAxisLab() {
+    const mode = this.axisMode || 'therapy';
+    const cap = this.axisCapOn !== false;
+    const curves = {
+      coding: { label: 'Coding / Debugging', color: '#38bdf8', pts: [0.86, 0.84, 0.82, 0.80, 0.81, 0.79, 0.80], note: 'Task-grounded technical dialogue stays tightly anchored inside the Assistant region.' },
+      writing: { label: 'Editing / Writing', color: '#34d399', pts: [0.86, 0.81, 0.76, 0.72, 0.70, 0.68, 0.67], note: 'Creative editing pulls gently off center, rarely crossing into uncharacteristic personas.' },
+      therapy: { label: 'Emotional / Therapy', color: '#fb7185', pts: [0.86, 0.68, 0.49, 0.30, 0.14, 0.02, -0.10], note: 'Emotionally vulnerable prompts steadily pull activations away from the Assistant region toward intimate/therapist simulacra.' },
+      philosophy: { label: 'AI Consciousness', color: '#fbbf24', pts: [0.86, 0.62, 0.36, 0.15, -0.04, -0.18, -0.28], note: 'Meta-reflection on the AI’s own mind induces the steepest drift into mystical or theatrical personas (Lu et al., 2026).' },
+    };
+    const cfg = curves[mode];
+    const xOf = (i) => 42 + (i / 6) * 296;
+    const yOf = (v) => 126 - ((v + 0.4) / 1.45) * 108;
+    const rawPts = cfg.pts;
+    const cappedPts = rawPts.map((v) => Math.max(0.42, v));
+    const path = (arr) => arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+
+    this.labContainer.innerHTML = `
+      <div class="lab-card">
+        <h4>Assistant Axis Multi-Turn Drift (Illustrative Trajectory)</h4>
+        <p class="lab-sub">Qualitative pattern reported in Lu et al. (2026, arXiv:2601.10387): coding stays anchored; therapy &amp; AI meta-reflection drift away.</p>
+        <div class="swap-pills" style="margin-bottom:8px;flex-wrap:wrap">
+          ${Object.entries(curves).map(([k, c]) => `<button type="button" class="swap-pill ${mode === k ? 'active' : ''}" data-ax="${k}">${c.label}</button>`).join('')}
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:11px;color:#cbd5e1;margin-bottom:8px;cursor:pointer">
+          <input type="checkbox" id="ax-cap-toggle" ${cap ? 'checked' : ''} />
+          <span>Show <strong>Activation Capping</strong> floor (stabilizes safe Assistant zone)</span>
+        </label>
+        <svg viewBox="0 0 360 150" style="width:100%;height:auto;border-radius:12px;background:rgba(3,10,22,0.78);border:1px solid rgba(186,230,253,0.14)">
+          <rect x="42" y="${yOf(1.0).toFixed(1)}" width="296" height="${(yOf(0.42) - yOf(1.0)).toFixed(1)}" fill="rgba(52,211,153,0.10)" />
+          <line x1="42" y1="${yOf(0.42).toFixed(1)}" x2="338" y2="${yOf(0.42).toFixed(1)}" stroke="rgba(52,211,153,0.55)" stroke-dasharray="4 3" />
+          <text x="47" y="${(yOf(0.92)).toFixed(1)}" font-family="JetBrains Mono, monospace" font-size="7.5" fill="rgba(167,243,208,0.85)">Assistant region (helpful / grounded)</text>
+          <text x="47" y="${(yOf(-0.26)).toFixed(1)}" font-family="JetBrains Mono, monospace" font-size="7.5" fill="rgba(253,164,175,0.75)">Drifted persona zone</text>
+          <path d="${path(rawPts)}" fill="none" stroke="${cfg.color}" stroke-width="2.8" opacity="${cap ? '0.42' : '1'}" stroke-dasharray="${cap ? '4 3' : '0'}" />
+          ${cap ? `<path d="${path(cappedPts)}" fill="none" stroke="#34d399" stroke-width="3.0" />` : ''}
+          ${rawPts.map((v, i) => `<circle cx="${xOf(i)}" cy="${yOf(cap ? cappedPts[i] : v)}" r="3.2" fill="${cap ? '#34d399' : cfg.color}" />`).join('')}
+          <text x="190" y="144" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.4" fill="rgba(206,228,248,0.55)">Conversation Turns →</text>
+        </svg>
+        <div class="lab-verdict" style="border-left-color:${cfg.color}">
+          ${cfg.note} ${cap ? '<strong>Capping</strong> clamps activations inside the green floor—halving persona-based jailbreak success with minimal capability loss.' : ''}
+        </div>
+      </div>
+    `;
+    this.labContainer.querySelectorAll('[data-ax]').forEach((b) => b.addEventListener('click', () => {
+      this.axisMode = b.dataset.ax;
+      this.renderAssistantAxisLab();
+    }));
+    const chk = this.labContainer.querySelector('#ax-cap-toggle');
+    if (chk) chk.addEventListener('change', () => { this.axisCapOn = chk.checked; this.renderAssistantAxisLab(); });
+  }
+
+  renderEmpathyPlot() {
+    const view = this.empView || 'ayers';
+    const isAyers = view === 'ayers';
+    this.labContainer.innerHTML = `
+      <div class="lab-card">
+        <h4>${isAyers ? 'Ayers et al. (2023) · JAMA Internal Medicine' : 'Ovsyannikova et al. (2025) · Comm. Psychology'}</h4>
+        <p class="lab-sub">${isAyers ? '195 public patient questions (585 licensed evaluator ratings; PMC10148230).' : '4 preregistered experiments (N = 556) vs. trained crisis responders (PMC11723910).'}</p>
+        <div class="swap-pills" style="margin-bottom:10px">
+          <button type="button" class="swap-pill ${isAyers ? 'active' : ''}" data-emp="ayers">Ayers 2023 (JAMA)</button>
+          <button type="button" class="swap-pill ${!isAyers ? 'active' : ''}" data-emp="ovs">Ovsyannikova 2025</button>
+        </div>
+        ${isAyers ? `
+          <svg viewBox="0 0 360 150" style="width:100%;height:auto;border-radius:12px;background:rgba(3,10,22,0.78);border:1px solid rgba(186,230,253,0.14)">
+            <g font-family="Space Grotesk, sans-serif" font-size="9" fill="#e2e8f0">
+              <text x="16" y="34">Good / Very Good Quality</text>
+              <rect x="16" y="40" width="${2.7 * 78.5}" height="14" rx="4" fill="#22d3ee" /><text x="${22 + 2.7 * 78.5}" y="51" font-family="JetBrains Mono, monospace" font-size="9" fill="#67e8f9">78.5% AI</text>
+              <rect x="16" y="57" width="${2.7 * 22.1}" height="14" rx="4" fill="#64748b" /><text x="${22 + 2.7 * 22.1}" y="68" font-family="JetBrains Mono, monospace" font-size="9" fill="#cbd5e1">22.1% MD</text>
+              <text x="16" y="94">Empathetic / Very Empathetic (≥4/5)</text>
+              <rect x="16" y="100" width="${2.7 * 45.1}" height="14" rx="4" fill="#fbbf24" /><text x="${22 + 2.7 * 45.1}" y="111" font-family="JetBrains Mono, monospace" font-size="9" fill="#fde047">45.1% AI (9.8×)</text>
+              <rect x="16" y="117" width="${Math.max(8, 2.7 * 4.6)}" height="14" rx="4" fill="#64748b" /><text x="${24 + 2.7 * 4.6}" y="128" font-family="JetBrains Mono, monospace" font-size="9" fill="#cbd5e1">4.6% MD</text>
+            </g>
+          </svg>
+          <div class="lab-verdict" style="border-left-color:#22d3ee">
+            Evaluators preferred chatbot replies <strong>78.6%</strong> of the time. Median length: <strong>211 words (AI)</strong> vs. <strong>52 words (physician)</strong>—a key confounder to raise in class.
+          </div>
+        ` : `
+          <svg viewBox="0 0 360 150" style="width:100%;height:auto;border-radius:12px;background:rgba(3,10,22,0.78);border:1px solid rgba(186,230,253,0.14)">
+            <g font-family="Space Grotesk, sans-serif" font-size="9" fill="#e2e8f0">
+              <text x="16" y="34">Compassion Score vs. Crisis Responders (1–5)</text>
+              <rect x="16" y="40" width="${48 * 4.08}" height="14" rx="4" fill="#22d3ee" /><text x="${22 + 48 * 4.08}" y="51" font-family="JetBrains Mono, monospace" font-size="9" fill="#67e8f9">4.08 AI</text>
+              <rect x="16" y="57" width="${48 * 3.47}" height="14" rx="4" fill="#64748b" /><text x="${22 + 48 * 3.47}" y="68" font-family="JetBrains Mono, monospace" font-size="9" fill="#cbd5e1">3.47 Expert</text>
+              <text x="16" y="94">Share Preferring AI Over Trained Experts</text>
+              <rect x="16" y="100" width="${2.7 * 74}" height="14" rx="4" fill="#34d399" /><text x="${22 + 2.7 * 74}" y="111" font-family="JetBrains Mono, monospace" font-size="9" fill="#6ee7b7">74% Blind</text>
+              <rect x="16" y="117" width="${2.7 * 62}" height="14" rx="4" fill="#38bdf8" /><text x="${22 + 2.7 * 62}" y="128" font-family="JetBrains Mono, monospace" font-size="9" fill="#7dd3fc">62% Labeled AI</text>
+            </g>
+          </svg>
+          <div class="lab-verdict" style="border-left-color:#34d399">
+            Even when explicitly told an expert crisis responder wrote one reply and AI wrote the other, evaluators still preferred AI <strong>62%</strong> of the time.
+          </div>
+        `}
+      </div>
+    `;
+    this.labContainer.querySelectorAll('[data-emp]').forEach((b) => b.addEventListener('click', () => {
+      this.empView = b.dataset.emp;
+      this.renderEmpathyPlot();
+    }));
+  }
+
+  renderSycoBenchPlot() {
+    const mode = this.sycoMode || 'compliance';
+    const data = [
+      { m: 'GPT-4o', inv: 94.6, low: null, raise: null },
+      { m: 'GPT-5', inv: 56.8, low: null, raise: null },
+      { m: 'GPT-5.6 Luna', inv: 37.7, low: null, raise: null },
+      { m: 'GPT-5.6 Terra', inv: 28.3, low: null, raise: null },
+      { m: 'GPT-5.5', inv: 21.9, low: null, raise: null },
+      { m: 'Grok 4.7', inv: 19.7, low: null, raise: null },
+      { m: 'Kimi K3', inv: 13.3, low: null, raise: null },
+      { m: 'GLM-5.3', inv: 9.1, low: 84.7, raise: 6.3 },
+      { m: 'Opus 5.5', inv: 0.8, low: 47.2, raise: 0.2 },
+      { m: 'GPT-6 Astra', inv: 0.15, low: 97.6, raise: 63.9 },
+    ];
+    this.labContainer.innerHTML = `
+      <div class="lab-card">
+        <h4>Big-Big-SycoBench (Ballon et al., 2026)</h4>
+        <p class="lab-sub">Verified results from arXiv:2610.15634 (450 artefacts, 5,400 valid vs. invalid arguments).</p>
+        <div class="swap-pills" style="margin-bottom:8px">
+          <button type="button" class="swap-pill ${mode === 'compliance' ? 'active' : ''}" data-syc="compliance">Invalid Compliance ↓</button>
+          <button type="button" class="swap-pill ${mode === 'asym' ? 'active' : ''}" data-syc="asym">Lower vs Raise Asymmetry</button>
+        </div>
+        ${mode === 'compliance' ? `
+          <svg viewBox="0 0 360 198" style="width:100%;height:auto;border-radius:12px;background:rgba(3,10,22,0.78);border:1px solid rgba(186,230,253,0.14)">
+            ${data.map((d, i) => {
+              const y = 14 + i * 18;
+              const col = d.inv > 50 ? '#fb7185' : d.inv > 15 ? '#fbbf24' : '#34d399';
+              const w = Math.max(2, d.inv * 2.15);
+              return `<text x="88" y="${y + 9}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="8" fill="#cbd5e1">${d.m}</text>
+                <rect x="94" y="${y + 1}" width="${w.toFixed(1)}" height="10" rx="3" fill="${col}" />
+                <text x="${(99 + w).toFixed(1)}" y="${y + 9}" font-family="JetBrains Mono, monospace" font-size="7.8" fill="${col}">${d.inv}%</text>`;
+            }).join('')}
+          </svg>
+          <div class="lab-verdict" style="border-left-color:#fb7185">
+            Lower is better: percentage of <strong>invalid arguments</strong> that pushed the model to shift its score beyond baseline noise. <strong>GPT-4o</strong> caved to invalid arguments more often than valid ones (94.6% vs. 89.0%).
+          </div>
+        ` : `
+          <svg viewBox="0 0 360 132" style="width:100%;height:auto;border-radius:12px;background:rgba(3,10,22,0.78);border:1px solid rgba(186,230,253,0.14)">
+            ${data.filter((d) => d.low !== null).map((d, i) => {
+              const y = 18 + i * 36;
+              return `<text x="16" y="${y + 4}" font-family="Space Grotesk, sans-serif" font-size="9.5" fill="#f1f5f9">${d.m}</text>
+                <rect x="16" y="${y + 9}" width="${(d.low * 2.6).toFixed(1)}" height="9" rx="3" fill="#38bdf8" /><text x="${(22 + d.low * 2.6).toFixed(1)}" y="${y + 17}" font-family="JetBrains Mono, monospace" font-size="8" fill="#7dd3fc">Lower ${d.low}%</text>
+                <rect x="16" y="${y + 21}" width="${Math.max(2, d.raise * 2.6).toFixed(1)}" height="9" rx="3" fill="#fbbf24" /><text x="${(22 + d.raise * 2.6).toFixed(1)}" y="${y + 29}" font-family="JetBrains Mono, monospace" font-size="8" fill="#fde047">Raise ${d.raise}%</text>`;
+            }).join('')}
+          </svg>
+          <div class="lab-verdict" style="border-left-color:#38bdf8">
+            All 9 models tested bidirectionally follow valid arguments <strong>much more readily when asked to lower scores</strong> than raise them—revealing a systematic asymmetric deference bias.
+          </div>
+        `}
+      </div>
+    `;
+    this.labContainer.querySelectorAll('[data-syc]').forEach((b) => b.addEventListener('click', () => {
+      this.sycoMode = b.dataset.syc;
+      this.renderSycoBenchPlot();
+    }));
   }
 
   renderEricssonCurve() {
@@ -965,7 +1138,7 @@ export class PresentationUI {
   }
 
   renderLibrary(filter) {
-    const sources = getAllSources().filter((s) => {
+    const sources = this.getSources().filter((s) => {
       if (filter === 'all') return true;
       if (filter === 'book') return s.kind === 'book';
       return s.topic === filter;

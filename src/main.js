@@ -199,6 +199,7 @@ function boot() {
         },
       });
       ui.setSceneController(activeVersion.sceneController || null);
+      if (ui.setLectureBundle) ui.setLectureBundle(activeVersion.bundle || null);
       activeVersion.applySettings(store.get());
 
       const isIntro = !!activeVersion.isIntroGame;

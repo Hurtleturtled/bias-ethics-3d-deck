@@ -2,13 +2,14 @@ import { createV2SolarAAA } from './v2SolarAAA.js';
 import { createStubSolarSystem } from './stubSolarSystem.js';
 import { createNightSkyBackdrop } from '../intro/nightSkyBackdrop.js';
 import { COURSE_LECTURES } from '../shell/courseLectures.js';
+import { SYCOPHANCY_BUNDLE } from '../lectures/sycophancyData.js';
 
 /**
  * V3 — Course Hub & Physics Banners (Multi-Lecture).
  * Hosts all 5 lectures in the course:
  *   01 Introduction (generic low-contrast night sky + isometric Spy vs. Spy ToM diorama)
  *   02 Bias in AI Ethics & the Ethics of Bias in AI (full 8-node AAA dual solar system)
- *   03 Sycophancy & Unfixed Identity (4-node solar system)
+ *   03 Sycophancy & Induced Identity (full 8-node AAA dual solar system + floating papers!)
  *   04 Theory of Mind in AI (4-node solar system)
  *   05 Model Convergence & Intention (4-node solar system)
  */
@@ -44,7 +45,27 @@ export function createV3CourseHub({ canvas, labelsContainer, store, callbacks, a
     };
   }
 
-  // For Lectures 03–05, mount their dedicated 4-node orbiting solar system!
+  // For Lecture 03 (Sycophancy & Induced Identity), mount its FULL 8-node AAA deck!
+  if (lec.kind === 'sycophancy-full') {
+    const syc = createV2SolarAAA({
+      canvas,
+      labelsContainer,
+      store,
+      callbacks: { ...callbacks, bundle: SYCOPHANCY_BUNDLE },
+    });
+    return {
+      id: 'v3-hub',
+      lectureId: 'sycophancy',
+      isIntroGame: false,
+      bundle: SYCOPHANCY_BUNDLE,
+      label: 'V3 — Course Hub & Physics Banners',
+      sceneController: syc.sceneController,
+      applySettings: (st) => syc.applySettings(st),
+      dispose: () => syc.dispose(),
+    };
+  }
+
+  // For Lectures 04–05, mount their dedicated 4-node orbiting solar system!
   const stub = createStubSolarSystem({
     canvas,
     labelsContainer,

@@ -675,6 +675,235 @@ export function buildSphereInterior(nodeId, radius = 1.0, accentHex = '#22d3ee')
     };
   }
 
+  // ── Lecture 03 · 01: Assistant Axis Vector Gimbal ──────────────────────────
+  if (nodeId === 'syc-assistant-axis') {
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(s * 0.04, s * 0.04, s * 1.45, 14),
+      new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 0.55, metalness: 0.65, roughness: 0.25 })
+    );
+    const tip = new THREE.Mesh(
+      new THREE.ConeGeometry(s * 0.13, s * 0.30, 14),
+      new THREE.MeshBasicMaterial({ color: '#fef08a' })
+    );
+    tip.position.y = s * 0.80;
+    const gimbalA = new THREE.Mesh(
+      new THREE.TorusGeometry(s * 0.62, s * 0.025, 10, 42),
+      new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.72 })
+    );
+    const gimbalB = new THREE.Mesh(
+      new THREE.TorusGeometry(s * 0.84, s * 0.018, 10, 42),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.55 })
+    );
+    const orb = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.14, 16, 14),
+      new THREE.MeshBasicMaterial({ color: '#fff7ed' })
+    );
+    const pivot = new THREE.Group();
+    pivot.add(shaft, tip, orb);
+    group.add(pivot, gimbalA, gimbalB);
+    return {
+      group,
+      update: (t) => {
+        pivot.rotation.z = Math.sin(t * 0.65) * 0.36;
+        gimbalA.rotation.x = t * 0.5;
+        gimbalA.rotation.y = t * 0.32;
+        gimbalB.rotation.y = -t * 0.38;
+        gimbalB.rotation.z = t * 0.22;
+        orb.position.y = Math.sin(t * 1.1) * s * 0.38;
+      },
+    };
+  }
+
+  // ── Lecture 03 · 02: Role Play Twin Floating Masks ─────────────────────────
+  if (nodeId === 'syc-no-self') {
+    const mA = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.42, 18, 14, 0, Math.PI, 0, Math.PI),
+      new THREE.MeshStandardMaterial({ color: '#fed7aa', emissive: '#ea580c', emissiveIntensity: 0.28, roughness: 0.3, metalness: 0.3, side: THREE.DoubleSide })
+    );
+    mA.position.set(-s * 0.28, s * 0.06, 0);
+    mA.rotation.y = 0.4;
+    const mB = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.42, 18, 14, 0, Math.PI, 0, Math.PI),
+      new THREE.MeshStandardMaterial({ color: '#c4b5fd', emissive: '#7c3aed', emissiveIntensity: 0.32, roughness: 0.3, metalness: 0.3, side: THREE.DoubleSide })
+    );
+    mB.position.set(s * 0.28, -s * 0.06, 0);
+    mB.rotation.y = Math.PI - 0.4;
+    group.add(mA, mB);
+    return {
+      group,
+      update: (t) => {
+        mA.position.y = Math.sin(t * 0.9) * 0.07;
+        mB.position.y = Math.cos(t * 0.9) * 0.07;
+        group.rotation.y = t * 0.45;
+      },
+    };
+  }
+
+  // ── Lecture 03 · 03: Goffman Spotlight Stage Arch ──────────────────────────
+  if (nodeId === 'syc-goffman') {
+    const arch = new THREE.Mesh(
+      new THREE.TorusGeometry(s * 0.68, s * 0.08, 12, 32, Math.PI),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#b45309', emissiveIntensity: 0.32, metalness: 0.6, roughness: 0.28 })
+    );
+    arch.position.y = -s * 0.1;
+    const stage = new THREE.Mesh(
+      new THREE.CylinderGeometry(s * 0.72, s * 0.78, s * 0.14, 24),
+      new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.6, metalness: 0.2 })
+    );
+    stage.position.y = -s * 0.16;
+    const beam = new THREE.Mesh(
+      new THREE.ConeGeometry(s * 0.46, s * 0.95, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+    );
+    beam.position.y = s * 0.30;
+    group.add(arch, stage, beam);
+    return {
+      group,
+      update: (t) => {
+        group.rotation.y = Math.sin(t * 0.45) * 0.45;
+        beam.material.opacity = 0.18 + Math.sin(t * 1.8) * 0.07;
+      },
+    };
+  }
+
+  // ── Lecture 03 · 04: One-Way Mirror Glass Frame ────────────────────────────
+  if (nodeId === 'syc-disclosure') {
+    const frame = new THREE.Mesh(
+      new THREE.TorusGeometry(s * 0.62, s * 0.05, 10, 4),
+      new THREE.MeshStandardMaterial({ color: '#fda4af', emissive: '#e11d48', emissiveIntensity: 0.35, metalness: 0.65, roughness: 0.25 })
+    );
+    frame.rotation.z = Math.PI / 4;
+    const pane = new THREE.Mesh(
+      new THREE.PlaneGeometry(s * 0.80, s * 0.80),
+      new THREE.MeshPhysicalMaterial({ color: '#ffe4e6', transparent: true, opacity: 0.4, roughness: 0.08, metalness: 0.8, side: THREE.DoubleSide })
+    );
+    const pulse = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.18, 16, 14),
+      new THREE.MeshBasicMaterial({ color: '#fb7185' })
+    );
+    group.add(frame, pane, pulse);
+    return {
+      group,
+      update: (t) => {
+        group.rotation.y = Math.sin(t * 0.55) * 0.6;
+        pulse.position.z = Math.sin(t * 1.2) * s * 0.35;
+      },
+    };
+  }
+
+  // ── Lecture 03 · 05: Empathy Resonance Pulse Rings ─────────────────────────
+  if (nodeId === 'syc-empathy') {
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.28, 22, 18),
+      new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#06b6d4', emissiveIntensity: 0.65, roughness: 0.2 })
+    );
+    const rings = [0.48, 0.68, 0.88].map((r, i) => {
+      const m = new THREE.Mesh(
+        new THREE.TorusGeometry(s * r, s * 0.022, 8, 42),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#22d3ee' : '#a5f3fc', transparent: true, opacity: 0.55 - i * 0.12 })
+      );
+      group.add(m);
+      return m;
+    });
+    group.add(core);
+    return {
+      group,
+      update: (t) => {
+        const beat = 1 + Math.sin(t * 2.4) * 0.09;
+        core.scale.setScalar(beat);
+        rings.forEach((rm, i) => {
+          rm.rotation.x = t * (0.45 + i * 0.18);
+          rm.rotation.y = t * (0.32 - i * 0.12);
+        });
+      },
+    };
+  }
+
+  // ── Lecture 03 · 06: Janus Split Prism (Contradiction) ─────────────────────
+  if (nodeId === 'syc-contradiction') {
+    const left = new THREE.Mesh(
+      new THREE.OctahedronGeometry(s * 0.42, 0),
+      new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.42, metalness: 0.3, roughness: 0.22 })
+    );
+    left.position.x = -s * 0.22;
+    const right = new THREE.Mesh(
+      new THREE.OctahedronGeometry(s * 0.42, 0),
+      new THREE.MeshStandardMaterial({ color: '#fb7185', emissive: '#e11d48', emissiveIntensity: 0.42, metalness: 0.3, roughness: 0.22 })
+    );
+    right.position.x = s * 0.22;
+    group.add(left, right);
+    return {
+      group,
+      update: (t) => {
+        left.rotation.y = t * 0.7;
+        right.rotation.y = -t * 0.7;
+        const sep = 0.18 + Math.abs(Math.sin(t * 0.85)) * 0.22;
+        left.position.x = -s * sep;
+        right.position.x = s * sep;
+      },
+    };
+  }
+
+  // ── Lecture 03 · 07: Big-Big-SycoBench Fulcrum Gauge ───────────────────────
+  if (nodeId === 'syc-bench') {
+    const bar = new THREE.Mesh(
+      new THREE.BoxGeometry(s * 1.35, s * 0.08, s * 0.12),
+      new THREE.MeshStandardMaterial({ color: '#c7d2fe', metalness: 0.85, roughness: 0.24 })
+    );
+    const validOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.20, 16, 14),
+      new THREE.MeshBasicMaterial({ color: '#34d399' })
+    );
+    validOrb.position.set(-s * 0.60, s * 0.16, 0);
+    const invalidOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.20, 16, 14),
+      new THREE.MeshBasicMaterial({ color: '#fb7185' })
+    );
+    invalidOrb.position.set(s * 0.60, s * 0.16, 0);
+    const beam = new THREE.Group();
+    beam.add(bar, validOrb, invalidOrb);
+    const base = new THREE.Mesh(
+      new THREE.ConeGeometry(s * 0.22, s * 0.42, 4),
+      new THREE.MeshStandardMaterial({ color: '#6366f1', emissive: '#4338ca', emissiveIntensity: 0.35 })
+    );
+    base.position.y = -s * 0.24;
+    group.add(beam, base);
+    return {
+      group,
+      update: (t) => {
+        beam.rotation.z = Math.sin(t * 1.1) * 0.32;
+        group.rotation.y = Math.sin(t * 0.35) * 0.4;
+      },
+    };
+  }
+
+  // ── Lecture 03 · 08: Privacy Transcript Padlock ────────────────────────────
+  if (nodeId === 'syc-privacy') {
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(s * 0.72, s * 0.56, s * 0.24),
+      new THREE.MeshStandardMaterial({ color: '#e0f2fe', emissive: '#0284c7', emissiveIntensity: 0.28, metalness: 0.7, roughness: 0.25 })
+    );
+    body.position.y = -s * 0.14;
+    const shackle = new THREE.Mesh(
+      new THREE.TorusGeometry(s * 0.22, s * 0.055, 10, 24, Math.PI),
+      new THREE.MeshStandardMaterial({ color: '#fde68a', metalness: 0.85, roughness: 0.2 })
+    );
+    shackle.position.y = s * 0.14;
+    const keyhole = new THREE.Mesh(
+      new THREE.CircleGeometry(s * 0.09, 12),
+      new THREE.MeshBasicMaterial({ color: '#082f49', side: THREE.DoubleSide })
+    );
+    keyhole.position.set(0, -s * 0.14, s * 0.13);
+    group.add(body, shackle, keyhole);
+    return {
+      group,
+      update: (t) => {
+        group.rotation.y = Math.sin(t * 0.45) * 0.48;
+        shackle.position.y = s * 0.14 + Math.max(0, Math.sin(t * 1.2)) * s * 0.05;
+      },
+    };
+  }
+
   // Fallback
   const fallback = new THREE.Mesh(
     new THREE.OctahedronGeometry(s * 0.55, 0),

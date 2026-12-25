@@ -974,11 +974,11 @@ export class ModularPaperDeck3D {
     const shadowEnabled = s.paperShadows !== false;
     const shadowInt = s.castShadowIntensity ?? 1.32;
 
-    // Calmer, configurable vertical float
+    // Calmer, configurable vertical float (placed cleanly in front of host sphere & rings)
     const targetPos = new THREE.Vector3(
-      anchorPos.x - 0.34,
+      anchorPos.x - 0.56,
       anchorPos.y + 0.04 + Math.sin(t * bobSpeed) * bobAmp,
-      anchorPos.z + 2.35
+      anchorPos.z + 2.75
     );
     const startPos = new THREE.Vector3(anchorPos.x - 3.2, anchorPos.y + 1.25, anchorPos.z + 5.9);
     this.group.position.lerpVectors(startPos, targetPos, ease);
@@ -1002,9 +1002,9 @@ export class ModularPaperDeck3D {
     // Gentle subtle sway instead of brisk wobble
     const flipYaw = this.flipProgress < 1 ? Math.sin(this.flipProgress * Math.PI) * 0.36 * this.flipDir : 0;
     this.group.rotation.set(
-      -0.035 + (1 - ease) * -0.18 + Math.sin(t * bobSpeed * 0.72) * 0.008,
-      0.16 + (1 - ease) * -0.36 + flipYaw + Math.cos(t * bobSpeed * 0.62) * 0.010,
-      -0.02 + (1 - ease) * -0.09
+      -0.03 + (1 - ease) * -0.18 + Math.sin(t * bobSpeed * 0.72) * 0.008,
+      0.09 + (1 - ease) * -0.32 + flipYaw + Math.cos(t * bobSpeed * 0.62) * 0.010,
+      -0.015 + (1 - ease) * -0.09
     );
     this.group.scale.setScalar(0.78 + ease * 0.22);
 
