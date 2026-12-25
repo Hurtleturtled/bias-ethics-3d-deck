@@ -904,6 +904,239 @@ export function buildSphereInterior(nodeId, radius = 1.0, accentHex = '#22d3ee')
     };
   }
 
+  // ── Lecture 04 · 01: Nested Thought Spheres (ToM Definitions) ─────────────
+  if (nodeId === 'tom-definitions') {
+    const outer = new THREE.Mesh(
+      new THREE.TorusGeometry(s * 0.64, s * 0.032, 12, 36),
+      new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 0.45, metalness: 0.55, roughness: 0.25 })
+    );
+    const mid = new THREE.Mesh(
+      new THREE.TorusGeometry(s * 0.42, s * 0.028, 12, 32),
+      new THREE.MeshStandardMaterial({ color: '#fb923c', emissive: '#ea580c', emissiveIntensity: 0.4, metalness: 0.45, roughness: 0.28 })
+    );
+    const inner = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(s * 0.20, 1),
+      new THREE.MeshBasicMaterial({ color: '#fffbeb' })
+    );
+    group.add(outer, mid, inner);
+    return {
+      group,
+      update: (t) => {
+        outer.rotation.y = t * 0.45;
+        outer.rotation.x = Math.sin(t * 0.4) * 0.3;
+        mid.rotation.x = -t * 0.65;
+        mid.rotation.z = t * 0.4;
+        inner.rotation.y = t * 0.9;
+      },
+    };
+  }
+
+  // ── Lecture 04 · 02: Dennett Three-Stance Tripod Compass ───────────────────
+  if (nodeId === 'tom-dennett') {
+    const hub = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.16, 16, 14),
+      new THREE.MeshStandardMaterial({ color: '#fed7aa', emissive: '#ea580c', emissiveIntensity: 0.48 })
+    );
+    const colors = ['#f97316', '#fbbf24', '#38bdf8'];
+    colors.forEach((col, i) => {
+      const a = (i / 3) * Math.PI * 2;
+      const spoke = new THREE.Mesh(
+        new THREE.CylinderGeometry(s * 0.032, s * 0.032, s * 0.72, 10),
+        new THREE.MeshStandardMaterial({ color: col, metalness: 0.65, roughness: 0.25 })
+      );
+      spoke.rotation.z = Math.PI / 2;
+      spoke.rotation.y = a;
+      spoke.position.set(Math.cos(a) * s * 0.36, 0, -Math.sin(a) * s * 0.36);
+      const node = new THREE.Mesh(
+        new THREE.OctahedronGeometry(s * 0.14, 0),
+        new THREE.MeshBasicMaterial({ color: col })
+      );
+      node.position.set(Math.cos(a) * s * 0.72, 0, -Math.sin(a) * s * 0.72);
+      group.add(spoke, node);
+    });
+    group.add(hub);
+    return {
+      group,
+      update: (t) => {
+        group.rotation.y = t * 0.52;
+        group.rotation.x = 0.28 + Math.sin(t * 0.6) * 0.18;
+      },
+    };
+  }
+
+  // ── Lecture 04 · 03: Sally-Anne Twin Transfer Boxes & Orb ──────────────────
+  if (nodeId === 'tom-illusion') {
+    const boxL = new THREE.Mesh(
+      new THREE.BoxGeometry(s * 0.44, s * 0.36, s * 0.36),
+      new THREE.MeshStandardMaterial({ color: '#fbbf24', emissive: '#b45309', emissiveIntensity: 0.3, roughness: 0.35 })
+    );
+    boxL.position.set(-s * 0.42, -s * 0.12, 0);
+    const boxR = new THREE.Mesh(
+      new THREE.BoxGeometry(s * 0.44, s * 0.36, s * 0.36),
+      new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.3, roughness: 0.35 })
+    );
+    boxR.position.set(s * 0.42, -s * 0.12, 0);
+    const marble = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.14, 16, 14),
+      new THREE.MeshBasicMaterial({ color: '#fef08a' })
+    );
+    group.add(boxL, boxR, marble);
+    return {
+      group,
+      update: (t) => {
+        const sVal = Math.sin(t * 1.15);
+        marble.position.x = sVal * s * 0.42;
+        marble.position.y = s * 0.18 + Math.abs(Math.cos(t * 1.15)) * s * 0.30;
+        group.rotation.y = Math.sin(t * 0.35) * 0.36;
+      },
+    };
+  }
+
+  // ── Lecture 04 · 04: Transparent Popcorn Bag Cube (Ullman) ─────────────────
+  if (nodeId === 'tom-brittle') {
+    const bag = new THREE.Mesh(
+      new THREE.BoxGeometry(s * 0.72, s * 0.86, s * 0.44),
+      new THREE.MeshPhysicalMaterial({ color: '#ffe4e6', transparent: true, opacity: 0.32, roughness: 0.1, metalness: 0.05, side: THREE.DoubleSide })
+    );
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(s * 0.73, s * 0.87, s * 0.45)),
+      new THREE.LineBasicMaterial({ color: '#fb7185' })
+    );
+    group.add(bag, edges);
+    for (let i = 0; i < 6; i++) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(s * 0.11, 10, 8),
+        new THREE.MeshStandardMaterial({ color: '#fef3c7', emissive: '#f59e0b', emissiveIntensity: 0.25, roughness: 0.55 })
+      );
+      puff.position.set(
+        ((i % 3) - 1) * s * 0.17,
+        (Math.floor(i / 3) - 0.8) * s * 0.18,
+        ((i % 2) - 0.5) * s * 0.10
+      );
+      group.add(puff);
+    }
+    return {
+      group,
+      update: (t) => {
+        group.rotation.y = t * 0.55;
+        group.rotation.z = Math.sin(t * 0.8) * 0.12;
+      },
+    };
+  }
+
+  // ── Lecture 04 · 05: Stacked Belief-Probe Layers (Zhu / Street) ────────────
+  if (nodeId === 'tom-weights') {
+    const layers = [];
+    for (let i = 0; i < 4; i++) {
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(s * 0.92, s * 0.06, s * 0.62),
+        new THREE.MeshStandardMaterial({
+          color: i % 2 === 0 ? '#22d3ee' : '#818cf8',
+          emissive: i % 2 === 0 ? '#0891b2' : '#4f46e5',
+          emissiveIntensity: 0.36,
+          transparent: true,
+          opacity: 0.72,
+          roughness: 0.2,
+        })
+      );
+      plate.position.y = (i - 1.5) * s * 0.26;
+      group.add(plate);
+      layers.push(plate);
+    }
+    const probe = new THREE.Mesh(
+      new THREE.CylinderGeometry(s * 0.026, s * 0.026, s * 1.35, 10),
+      new THREE.MeshBasicMaterial({ color: '#fde047' })
+    );
+    probe.rotation.z = 0.28;
+    group.add(probe);
+    return {
+      group,
+      update: (t) => {
+        group.rotation.y = t * 0.42;
+        layers.forEach((pl, i) => {
+          pl.position.x = Math.sin(t * 1.3 + i * 0.9) * s * 0.08;
+        });
+      },
+    };
+  }
+
+  // ── Lecture 04 · 06: Coordinated Swarm Flock Orbs ──────────────────────────
+  if (nodeId === 'tom-swarms') {
+    const agents = [];
+    const cols = ['#38bdf8', '#22d3ee', '#34d399', '#fbbf24', '#818cf8'];
+    for (let i = 0; i < 5; i++) {
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(s * 0.14, 14, 12),
+        new THREE.MeshStandardMaterial({ color: cols[i], emissive: cols[i], emissiveIntensity: 0.55, roughness: 0.2 })
+      );
+      group.add(orb);
+      agents.push({ orb, ph: (i / 5) * Math.PI * 2 });
+    }
+    return {
+      group,
+      update: (t) => {
+        agents.forEach(({ orb, ph }, i) => {
+          const a = t * 0.95 + ph;
+          orb.position.set(
+            Math.cos(a) * s * 0.54,
+            Math.sin(a * 1.4 + i) * s * 0.28,
+            Math.sin(a) * s * 0.54
+          );
+        });
+      },
+    };
+  }
+
+  // ── Lecture 04 · 07: Double-Agent Steering Shield (ToM-SB) ─────────────────
+  if (nodeId === 'tom-steering') {
+    const shieldA = new THREE.Mesh(
+      new THREE.OctahedronGeometry(s * 0.52, 0),
+      new THREE.MeshStandardMaterial({ color: '#818cf8', emissive: '#4f46e5', emissiveIntensity: 0.42, wireframe: true })
+    );
+    const arrow = new THREE.Mesh(
+      new THREE.ConeGeometry(s * 0.16, s * 0.46, 10),
+      new THREE.MeshBasicMaterial({ color: '#fb7185' })
+    );
+    arrow.position.y = s * 0.18;
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(s * 0.22, 16, 14),
+      new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#06b6d4', emissiveIntensity: 0.55 })
+    );
+    group.add(shieldA, arrow, core);
+    return {
+      group,
+      update: (t) => {
+        shieldA.rotation.y = t * 0.5;
+        shieldA.rotation.x = Math.sin(t * 0.45) * 0.4;
+        arrow.rotation.z = Math.sin(t * 1.1) * 0.65;
+        arrow.position.x = Math.sin(t * 1.1) * s * 0.22;
+      },
+    };
+  }
+
+  // ── Lecture 04 · 08: Shared-Model Relay Baton ──────────────────────────────
+  if (nodeId === 'tom-demo') {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(s * 0.64, s * 0.04, 12, 36),
+      new THREE.MeshStandardMaterial({ color: '#e0f2fe', emissive: '#38bdf8', emissiveIntensity: 0.4, metalness: 0.7, roughness: 0.2 })
+    );
+    const baton = new THREE.Mesh(
+      new THREE.CylinderGeometry(s * 0.09, s * 0.09, s * 0.92, 14),
+      new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 0.45, metalness: 0.75, roughness: 0.22 })
+    );
+    baton.rotation.z = Math.PI / 4;
+    group.add(ring, baton);
+    return {
+      group,
+      update: (t) => {
+        ring.rotation.x = t * 0.4;
+        ring.rotation.y = t * 0.25;
+        baton.rotation.y = -t * 0.85;
+        baton.position.y = Math.sin(t * 1.4) * s * 0.08;
+      },
+    };
+  }
+
   // Fallback
   const fallback = new THREE.Mesh(
     new THREE.OctahedronGeometry(s * 0.55, 0),

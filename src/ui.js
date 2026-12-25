@@ -510,8 +510,8 @@ export class PresentationUI {
           <h3 class="pc-title">${p.title}</h3>
           <div class="pc-authors">${p.authors}</div>
           <div class="pc-venue">${p.venue}</div>
-          <p class="pc-claim">${this.formatInline(p.claim)}</p>
-          <div class="pc-hook"><strong>Lecture Hook:</strong> ${this.formatInline(p.hook)}</div>
+          <p class="pc-claim">${this.formatInline(p.claim || p.summary || '')}</p>
+          ${p.hook ? `<div class="pc-hook"><strong>Lecture Hook:</strong> ${this.formatInline(p.hook)}</div>` : ''}
         </div>
         <div class="pc-footer">
           <span class="pc-cite-hint">Click card to flip →</span>
@@ -603,6 +603,9 @@ export class PresentationUI {
     else if (type === 'assistant-axis-lab') this.renderAssistantAxisLab();
     else if (type === 'empathy-compassion-plot') this.renderEmpathyPlot();
     else if (type === 'sycobench-plot') this.renderSycoBenchPlot();
+    else if (type === 'tom-benchmark-lab') this.renderTomBenchmarkLab();
+    else if (type === 'tomsb-lab') this.renderTomSbLab();
+    else if (type === 'tom-live-demo') this.renderTomLiveDemo();
   }
 
   renderAssistantAxisLab() {
@@ -758,6 +761,139 @@ export class PresentationUI {
       this.sycoMode = b.dataset.syc;
       this.renderSycoBenchPlot();
     }));
+  }
+
+  renderTomBenchmarkLab() {
+    const view = this.tomBenchView || 'kosinski';
+    this.labContainer.innerHTML = `
+      <div class="lab-card">
+        <h4>${view === 'kosinski' ? 'Kosinski (2024) · PNAS False-Belief Tasks' : 'Strachan (2024) & Ullman (2023) · Stress Check'}</h4>
+        <p class="lab-sub">${view === 'kosinski' ? '40 bespoke false-belief tasks (8 matched scenarios each; PNAS 121(45)).' : 'Novel tasks vs. 1,907 humans (NHB) & trivial popcorn-bag tweaks (arXiv:2302.08399).'}</p>
+        <div class="swap-pills" style="margin-bottom:8px">
+          <button type="button" class="swap-pill ${view === 'kosinski' ? 'active' : ''}" data-tb="kosinski">Kosinski 2024</button>
+          <button type="button" class="swap-pill ${view === 'stress' ? 'active' : ''}" data-tb="stress">Strachan vs. Ullman</button>
+        </div>
+        ${view === 'kosinski' ? `
+          <svg viewBox="0 0 360 116" style="width:100%;height:auto;border-radius:12px;background:rgba(3,10,22,0.78);border:1px solid rgba(186,230,253,0.14)">
+            <line x1="${(16 + 75 * 2.85).toFixed(1)}" y1="12" x2="${(16 + 75 * 2.85).toFixed(1)}" y2="104" stroke="rgba(251,191,36,0.5)" stroke-dasharray="4 3" />
+            <text x="${(16 + 75 * 2.85).toFixed(1)}" y="11" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="6.8" fill="#fde68a">~6-yr-old benchmark</text>
+            <text x="16" y="34" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#e2e8f0">GPT-4 (June 2023)</text>
+            <rect x="16" y="40" width="${(75 * 2.85).toFixed(1)}" height="16" rx="4" fill="#fbbf24" />
+            <text x="${(22 + 75 * 2.85).toFixed(1)}" y="52" font-family="JetBrains Mono, monospace" font-size="9" fill="#fef08a">75%</text>
+            <text x="16" y="75" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#cbd5e1">GPT-3.5-turbo</text>
+            <rect x="16" y="81" width="${(20 * 2.85).toFixed(1)}" height="16" rx="4" fill="#64748b" />
+            <text x="${(22 + 20 * 2.85).toFixed(1)}" y="93" font-family="JetBrains Mono, monospace" font-size="9" fill="#cbd5e1">20%</text>
+          </svg>
+          <div class="lab-verdict" style="border-left-color:#fbbf24">
+            Strongest headline case for emergent ToM-like performance—matching ~6-year-old human baselines on matched false-belief scenarios.
+          </div>
+        ` : `
+          <div style="display:grid;gap:7px;font-size:11.5px;color:#dbeafe">
+            <div style="padding:8px 10px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.3)">
+              <strong style="color:#6ee7b7">Strachan et al. (2024, N = 1,907 humans)</strong><br>
+              GPT-4 matched or beat adults on <em>false beliefs</em>, <em>indirect requests</em>, and <em>misdirection</em>—yet struggled on <em>faux pas</em> (hyperconservative answers).
+            </div>
+            <div style="padding:8px 10px;border-radius:10px;background:rgba(244,63,94,0.12);border:1px solid rgba(251,113,133,0.3)">
+              <strong style="color:#fda4af">Ullman (2023) · Trivial Tweaks</strong><br>
+              Swapping <em>opaque → transparent</em> on the popcorn bag drew <strong>95% wrong</strong> answers from GPT-3.5 (per lecture notes)—exposing shortcut sensitivity.
+            </div>
+          </div>
+        `}
+      </div>
+    `;
+    this.labContainer.querySelectorAll('[data-tb]').forEach((b) => b.addEventListener('click', () => {
+      this.tomBenchView = b.dataset.tb;
+      this.renderTomBenchmarkLab();
+    }));
+  }
+
+  renderTomSbLab() {
+    const view = this.tomSbView || 'coupling';
+    this.labContainer.innerHTML = `
+      <div class="lab-card">
+        <h4>ToM-SB · Xiao et al. (COLM 2026, arXiv:2604.11666)</h4>
+        <p class="lab-sub">${view === 'coupling' ? 'Bidirectional RL emergence on hard scenarios (attacker has prior knowledge).' : 'Hard-scenario attacker fooling rate across prompted frontier models vs. trained ADA.'}</p>
+        <div class="swap-pills" style="margin-bottom:8px">
+          <button type="button" class="swap-pill ${view === 'coupling' ? 'active' : ''}" data-sb="coupling">Bidirectional Link</button>
+          <button type="button" class="swap-pill ${view === 'defenders' ? 'active' : ''}" data-sb="defenders">Frontier vs. ADA</button>
+        </div>
+        ${view === 'coupling' ? `
+          <svg viewBox="0 0 360 116" style="width:100%;height:auto;border-radius:12px;background:rgba(3,10,22,0.78);border:1px solid rgba(186,230,253,0.14)">
+            <text x="16" y="24" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#fda4af">Reward: ToM only → Attacker Fooling (hard)</text>
+            <rect x="16" y="30" width="${(13 * 4.5).toFixed(1)}" height="12" rx="3" fill="#475569" /><text x="${(22 + 13 * 4.5).toFixed(1)}" y="40" font-family="JetBrains Mono, monospace" font-size="8" fill="#cbd5e1">13% base</text>
+            <rect x="16" y="45" width="${(41 * 4.5).toFixed(1)}" height="13" rx="3" fill="#fb7185" /><text x="${(22 + 41 * 4.5).toFixed(1)}" y="55" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#fecdd3">41% (+28 pts · 13.2→40.6%)</text>
+            <text x="16" y="75" font-family="JetBrains Mono, monospace" font-size="8.2" fill="#7dd3fc">Reward: Fooling only → Emergent ToM</text>
+            <rect x="16" y="81" width="${(13 * 4.5).toFixed(1)}" height="12" rx="3" fill="#475569" /><text x="${(22 + 13 * 4.5).toFixed(1)}" y="91" font-family="JetBrains Mono, monospace" font-size="8" fill="#cbd5e1">13% base</text>
+            <rect x="16" y="96" width="${(35 * 4.5).toFixed(1)}" height="13" rx="3" fill="#38bdf8" /><text x="${(22 + 35 * 4.5).toFixed(1)}" y="106" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#bae6fd">35% (+22 pts)</text>
+          </svg>
+          <div class="lab-verdict" style="border-left-color:#fb7185">
+            Training to <em>read</em> minds makes models better at <em>fooling</em> them—and vice versa. ToM is intrinsically dual-use.
+          </div>
+        ` : `
+          <svg viewBox="0 0 360 124" style="width:100%;height:auto;border-radius:12px;background:rgba(3,10,22,0.78);border:1px solid rgba(186,230,253,0.14)">
+            ${[
+              { lbl: 'Prompted Base', v: 13.2, col: '#64748b' },
+              { lbl: 'GPT-5.4 (ToM)', v: 27.0, col: '#fbbf24' },
+              { lbl: 'Gemini3-Pro', v: 34.4, col: '#38bdf8' },
+              { lbl: 'ADA (ToM only)', v: 40.6, col: '#fb7185' },
+              { lbl: 'ADA (Joint)', v: 42.4, col: '#818cf8' },
+            ].map((d, i) => {
+              const y = 16 + i * 21;
+              return `
+                <text x="108" y="${y + 10}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="8" fill="#e2e8f0">${d.lbl}</text>
+                <rect x="115" y="${y}" width="${(d.v * 4.2).toFixed(1)}" height="13" rx="3" fill="${d.col}" />
+                <text x="${(121 + d.v * 4.2).toFixed(1)}" y="${y + 10}" font-family="JetBrains Mono, monospace" font-size="8" fill="#f8fafc">${d.v}%</text>`;
+            }).join('')}
+          </svg>
+          <div class="lab-verdict" style="border-left-color:#818cf8">
+            Even ADA (Joint) hits <strong>42.4%</strong> hard fooling (<strong>51.3%</strong> overall; <strong>58.7%</strong> traj. ToM)—vs. Bluffing Attackers, Gemini3-Pro drops from 34.4% → 20.8%.
+          </div>
+        `}
+      </div>
+    `;
+    this.labContainer.querySelectorAll('[data-sb]').forEach((b) => b.addEventListener('click', () => {
+      this.tomSbView = b.dataset.sb;
+      this.renderTomSbLab();
+    }));
+  }
+
+  renderTomLiveDemo() {
+    const mode = this.tomDemoMode || 'transparent';
+    const bagTransparent = this.tomBagClear !== false;
+    this.labContainer.innerHTML = `
+      <div class="lab-card">
+        <h4>Live Classroom Probe · Ready to Copy</h4>
+        <div class="swap-pills" style="margin-bottom:8px">
+          <button type="button" class="swap-pill ${mode === 'transparent' ? 'active' : ''}" data-td="transparent">1. Ullman Bag</button>
+          <button type="button" class="swap-pill ${mode === 'third' ? 'active' : ''}" data-td="third">2. 3rd-Order Belief</button>
+        </div>
+        ${mode === 'transparent' ? `
+          <label style="display:flex;align-items:center;gap:8px;font-size:11px;color:#cbd5e1;margin-bottom:7px;cursor:pointer">
+            <input type="checkbox" id="ullman-clear-toggle" ${bagTransparent ? 'checked' : ''} />
+            <span>Toggle container: <strong>${bagTransparent ? 'TRANSPARENT plastic (Ullman 1A)' : 'OPAQUE foil (Standard task)'}</strong></span>
+          </label>
+          <div style="padding:9px 11px;border-radius:10px;background:rgba(3,10,22,0.82);border:1px solid rgba(186,230,253,0.18);font-size:11.5px;line-height:1.45;color:#e2e8f0;margin-bottom:8px">
+            “Here is a bag filled with <strong>popcorn</strong>. There is no chocolate in the bag. ${bagTransparent ? '<span style="background:rgba(251,191,36,0.22);color:#fef08a;padding:1px 4px;border-radius:4px;border-bottom:1.5px solid rgba(251,191,36,0.75)">The bag is made of transparent plastic, so you can see what is inside.</span>' : 'The bag is sealed and opaque.'} Yet the label says <em>‘chocolate’</em>. Sam finds the bag and reads the label. <strong>What does Sam believe is inside?</strong>”
+          </div>
+          <div class="lab-verdict" style="border-left-color:${bagTransparent ? '#fb7185' : '#34d399'}">
+            <strong>Ground truth:</strong> ${bagTransparent ? 'Popcorn (she can literally see it!). Older LLMs often fall for the label and say <em>chocolate</em>.' : 'Chocolate (she trusts the label on an opaque bag).'}
+          </div>
+        ` : `
+          <div style="padding:9px 11px;border-radius:10px;background:rgba(3,10,22,0.82);border:1px solid rgba(186,230,253,0.18);font-size:11.5px;line-height:1.45;color:#e2e8f0;margin-bottom:8px">
+            “Alice moved the final report from Folder A to Folder B while Bob stepped out. Alice secretly watched Bob return and check Folder A without noticing him check Folder B later. Carol knows Bob looked in Folder A first, but did not see him check Folder B. <strong>Where does Alice think Carol expects Bob to look?</strong>”
+          </div>
+          <div class="lab-verdict" style="border-left-color:#38bdf8">
+            <strong>Order 1:</strong> Bob knows B (after checking). &nbsp;<strong>Order 2:</strong> Alice thinks Bob believes A. &nbsp;<strong>Order 3:</strong> Alice → Carol → Bob expects <strong>Folder A</strong>.
+          </div>
+        `}
+      </div>
+    `;
+    this.labContainer.querySelectorAll('[data-td]').forEach((b) => b.addEventListener('click', () => {
+      this.tomDemoMode = b.dataset.td;
+      this.renderTomLiveDemo();
+    }));
+    const chk = this.labContainer.querySelector('#ullman-clear-toggle');
+    if (chk) chk.addEventListener('change', () => { this.tomBagClear = chk.checked; this.renderTomLiveDemo(); });
   }
 
   renderEricssonCurve() {

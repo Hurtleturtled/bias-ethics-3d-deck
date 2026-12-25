@@ -3,6 +3,7 @@ import { createStubSolarSystem } from './stubSolarSystem.js';
 import { createNightSkyBackdrop } from '../intro/nightSkyBackdrop.js';
 import { COURSE_LECTURES } from '../shell/courseLectures.js';
 import { SYCOPHANCY_BUNDLE } from '../lectures/sycophancyData.js';
+import { TOM_BUNDLE } from '../lectures/tomData.js';
 
 /**
  * V3 — Course Hub & Physics Banners (Multi-Lecture).
@@ -10,7 +11,7 @@ import { SYCOPHANCY_BUNDLE } from '../lectures/sycophancyData.js';
  *   01 Introduction (generic low-contrast night sky + isometric Spy vs. Spy ToM diorama)
  *   02 Bias in AI Ethics & the Ethics of Bias in AI (full 8-node AAA dual solar system)
  *   03 Sycophancy & Induced Identity (full 8-node AAA dual solar system + floating papers!)
- *   04 Theory of Mind in AI (4-node solar system)
+ *   04 Theory of Mind in AI (full 8-node AAA dual solar system + floating papers!)
  *   05 Model Convergence & Intention (4-node solar system)
  */
 export function createV3CourseHub({ canvas, labelsContainer, store, callbacks, activeLectureId = 'intro', onOpenBanners }) {
@@ -65,7 +66,27 @@ export function createV3CourseHub({ canvas, labelsContainer, store, callbacks, a
     };
   }
 
-  // For Lectures 04–05, mount their dedicated 4-node orbiting solar system!
+  // For Lecture 04 (Theory of Mind in AI), mount its FULL 8-node AAA deck!
+  if (lec.kind === 'tom-full') {
+    const tom = createV2SolarAAA({
+      canvas,
+      labelsContainer,
+      store,
+      callbacks: { ...callbacks, bundle: TOM_BUNDLE },
+    });
+    return {
+      id: 'v3-hub',
+      lectureId: 'theory-of-mind',
+      isIntroGame: false,
+      bundle: TOM_BUNDLE,
+      label: 'V3 — Course Hub & Physics Banners',
+      sceneController: tom.sceneController,
+      applySettings: (st) => tom.applySettings(st),
+      dispose: () => tom.dispose(),
+    };
+  }
+
+  // For Lecture 05, mount its dedicated 4-node orbiting solar system!
   const stub = createStubSolarSystem({
     canvas,
     labelsContainer,

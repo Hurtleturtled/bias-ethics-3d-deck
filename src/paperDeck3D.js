@@ -974,11 +974,11 @@ export class ModularPaperDeck3D {
     const shadowEnabled = s.paperShadows !== false;
     const shadowInt = s.castShadowIntensity ?? 1.32;
 
-    // Calmer, configurable vertical float (placed cleanly in front of host sphere & rings)
+    // Calmer, configurable vertical float (placed cleanly inside viewport & in front of dimmed sphere)
     const targetPos = new THREE.Vector3(
-      anchorPos.x - 0.56,
+      anchorPos.x - 0.14,
       anchorPos.y + 0.04 + Math.sin(t * bobSpeed) * bobAmp,
-      anchorPos.z + 2.75
+      anchorPos.z + 2.55
     );
     const startPos = new THREE.Vector3(anchorPos.x - 3.2, anchorPos.y + 1.25, anchorPos.z + 5.9);
     this.group.position.lerpVectors(startPos, targetPos, ease);

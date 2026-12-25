@@ -134,7 +134,7 @@ export class LectureBannersMenu {
               <p class="banner-sub">${lec.subtitle}</p>
             </div>
             <div class="banner-enter-cue">
-              <span>${lec.kind === 'intro-game' ? 'INTRO + GAME' : lec.kind === 'bias-full' || lec.kind === 'sycophancy-full' ? 'FULL 8-NODE' : '4-NODE SYSTEM'}</span>
+              <span>${lec.kind === 'intro-game' ? 'INTRO + GAME' : lec.kind === 'bias-full' || lec.kind === 'sycophancy-full' || lec.kind === 'tom-full' ? 'FULL 8-NODE' : '4-NODE SYSTEM'}</span>
               <span>→</span>
             </div>
           </div>
